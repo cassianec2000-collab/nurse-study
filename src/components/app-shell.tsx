@@ -102,7 +102,7 @@ export function AppShell({ children, user }: { children: ReactNode; user: ShellU
       {/* ---------- Conteúdo ---------- */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Barra superior (celular) */}
-        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-bg/85 px-4 py-3 backdrop-blur lg:hidden">
+        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-bg/85 px-4 py-2 backdrop-blur lg:hidden" style={{ paddingTop: "max(0.5rem, env(safe-area-inset-top))" }}>
           <Link href="/" aria-label="Nurse Study, início">
             <Logo compact />
           </Link>
@@ -135,10 +135,10 @@ export function AppShell({ children, user }: { children: ReactNode; user: ShellU
                     href={href}
                     aria-current={active ? "page" : undefined}
                     aria-label="Tutor de Voz"
-                    className="-mt-6 mb-1 flex flex-col items-center gap-1"
+                    className="-mt-5 mb-1 flex flex-col items-center gap-0.5"
                   >
-                    <span className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-[#9b7cf0] to-[#e27fae] text-white shadow-soft ring-4 ring-bg">
-                      <Mic size={28} aria-hidden />
+                    <span className="flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-[#9b7cf0] to-[#e27fae] text-white shadow-soft ring-4 ring-surface">
+                      <Mic size={26} aria-hidden />
                     </span>
                     <span className={cx("text-[0.7rem] font-semibold", active ? "text-primary-text" : "text-muted")}>
                       Tutor
@@ -153,7 +153,7 @@ export function AppShell({ children, user }: { children: ReactNode; user: ShellU
                   href={href}
                   aria-current={active ? "page" : undefined}
                   className={cx(
-                    "flex min-h-16 flex-col items-center justify-center gap-1 text-[0.7rem] font-semibold",
+                    "flex min-h-14 flex-col items-center justify-center gap-0.5 text-[0.7rem] font-semibold",
                     active ? "text-primary-text" : "text-muted",
                   )}
                 >

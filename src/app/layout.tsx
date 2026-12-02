@@ -15,6 +15,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
+  // Ocupa a tela toda no iPhone instalado (respeitando o "entalhe" e a barra inferior)
+  viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#faf7ff" },
     { media: "(prefers-color-scheme: dark)", color: "#150f27" },

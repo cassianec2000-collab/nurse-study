@@ -34,18 +34,18 @@ export default async function HomePage() {
       {viewer.needsOnboarding && <WelcomeForm name={viewer.name === "Estudante" ? "" : viewer.name} semester={viewer.semester} />}
 
       {/* Saudação + microfone */}
-      <section className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-[#7a5bd6] via-[#9b7cf0] to-[#e9a3c6] p-6 text-white shadow-soft sm:p-8">
+      <section className="relative overflow-hidden rounded-[1.75rem] bg-gradient-to-br from-[#7a5bd6] via-[#9b7cf0] to-[#e9a3c6] p-5 text-white shadow-soft sm:rounded-[2rem] sm:p-8">
         <div className="absolute -right-10 -top-10 h-48 w-48 rounded-full bg-white/15" aria-hidden />
         <div className="absolute -bottom-16 right-24 h-40 w-40 rounded-full bg-white/10" aria-hidden />
-        <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
           <div>
-            <p className="text-sm font-medium text-white/85">
+            <p className="text-xs font-medium uppercase tracking-wider text-white/85 sm:text-sm sm:normal-case sm:tracking-normal">
               {viewer.semester ? `${viewer.semester}º semestre · ` : ""}Enfermagem
             </p>
-            <h1 className="mt-1 font-display text-3xl font-semibold sm:text-4xl">
+            <h1 className="mt-1 break-words font-display text-[1.7rem] font-semibold leading-tight sm:text-4xl">
               <GreetingText name={viewer.firstName} />
             </h1>
-            <p className="mt-2 max-w-md text-white/90">
+            <p className="mt-2 max-w-md text-[0.95rem] leading-snug text-white/90 sm:text-base">
               {exam ? (
                 <>
                   A prova de {exam.discipline} {countdownText(exam.inDays)}. Que tal 15 minutos de simulado oral agora?
@@ -57,11 +57,11 @@ export default async function HomePage() {
           </div>
           <Link
             href="/tutor"
-            className="group flex items-center gap-4 self-start rounded-full bg-white/95 py-2 pl-2 pr-6 font-semibold text-[#5b3fb0] shadow-lg transition hover:bg-white sm:self-auto"
+            className="group flex items-center gap-3 self-start rounded-full bg-white/95 py-1.5 pl-1.5 pr-5 font-semibold text-[#5b3fb0] shadow-lg transition hover:bg-white sm:gap-4 sm:self-auto sm:py-2 sm:pl-2 sm:pr-6"
           >
-            <span className="relative flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-[#9b7cf0] to-[#e27fae] text-white">
+            <span className="relative flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-[#9b7cf0] to-[#e27fae] text-white sm:h-14 sm:w-14">
               <span className="ripple absolute inset-0 rounded-full bg-[#9b7cf0]" aria-hidden />
-              <Mic size={26} className="relative" aria-hidden />
+              <Mic size={22} className="relative" aria-hidden />
             </span>
             Falar com o tutor
           </Link>
@@ -72,7 +72,7 @@ export default async function HomePage() {
       <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Card>
           <div className="flex items-center gap-5">
-            <ProgressRing value={pct} size={104}>
+            <ProgressRing value={pct} size={92}>
               <span className="font-display text-2xl font-semibold">{pct}%</span>
             </ProgressRing>
             <div>

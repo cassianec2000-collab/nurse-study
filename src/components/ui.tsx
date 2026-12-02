@@ -85,10 +85,10 @@ export const btn = {
 /** Título de cada página */
 export function PageHeader({ title, subtitle, icon, tone = "primary" }: { title: string; subtitle?: string; icon?: LucideIcon; tone?: Tone }) {
   return (
-    <header className="mb-6 flex items-center gap-4">
+    <header className="mb-6 flex items-center gap-3 sm:gap-4">
       {icon && <IconBadge icon={icon} tone={tone} size="lg" />}
       <div>
-        <h1 className="font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">{title}</h1>
+        <h1 className="font-display text-[1.75rem] font-semibold leading-tight tracking-tight text-ink sm:text-4xl">{title}</h1>
         {subtitle && <p className="mt-1 text-muted">{subtitle}</p>}
       </div>
     </header>
