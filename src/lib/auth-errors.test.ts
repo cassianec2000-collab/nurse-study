@@ -7,8 +7,13 @@ describe("translateAuthError", () => {
     expect(translateAuthError("User already registered")).toMatch(/Já existe/);
     expect(translateAuthError("Email not confirmed")).toMatch(/confirmar/);
   });
-  it("tem uma mensagem padrão", () => {
-    expect(translateAuthError("xyz")).toMatch(/Algo deu errado/);
+  it("explica erros de configuração do Supabase", () => {
+    expect(translateAuthError("Error sending confirmation email")).toMatch(/Confirmar e-mail/);
+    expect(translateAuthError("Database error saving new user")).toMatch(/script 0001/);
+    expect(translateAuthError("Invalid API key")).toMatch(/chave do Supabase/);
+  });
+  it("tem uma mensagem padrão com o detalhe técnico", () => {
+    expect(translateAuthError("xyz")).toMatch(/Algo deu errado.*Detalhe técnico: xyz/);
     expect(translateAuthError(undefined)).toMatch(/Algo deu errado/);
   });
 });

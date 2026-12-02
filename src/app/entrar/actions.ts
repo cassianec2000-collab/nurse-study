@@ -29,8 +29,13 @@ const val = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
 export async function signIn(_prev: ActionState, form: FormData): Promise<ActionState> {
   if (!isSupabaseConfigured()) return NOT_CONFIGURED;
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword({ email: val(form, "email"), password: String(form.get("password") ?? "") });
-  if (error) return { ok: false, message: translateAuthError(error.message) };
+  const { error } = await supabase.auth
+    .signInWithPassword({ email: val(form, "email"), password: String(form.get("password") ?? "") })
+    .catch((e: Error) => ({ error: e }));
+  if (error) {
+    console.error("[login]", error.message);
+    return { ok: false, message: translateAuthError(error.message) };
+  }
   redirect(safeNextPath(val(form, "next")));
 }
 
@@ -45,15 +50,20 @@ export async function signUp(_prev: ActionState, form: FormData): Promise<Action
     return { ok: false, message: "Para criar a conta, aceite os Termos e a Política de Privacidade." };
   }
   const supabase = await createClient();
-  const { data, error } = await supabase.auth.signUp({
+  const { data, error } = await supabase.auth
+    .signUp({
     email,
     password,
     options: {
       data: { full_name: name, accepted_terms_at: new Date().toISOString() },
       emailRedirectTo: `${await siteUrl()}/auth/callback`,
     },
-  });
-  if (error) return { ok: false, message: translateAuthError(error.message) };
+  })
+    .catch((e: Error) => ({ data: { session: null }, error: e }));
+  if (error) {
+    console.error("[cadastro]", error.message); // aparece nos logs da Vercel
+    return { ok: false, message: translateAuthError(error.message) };
+  }
   if (data.session) redirect("/"); // confirmação de e-mail desligada: já entra
   return { ok: true, message: `Quase lá! Enviamos um link para ${email}. Abra o e-mail e toque nele para ativar sua conta.` };
 }
