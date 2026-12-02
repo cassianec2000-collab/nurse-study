@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 process.env.AI_API_KEY = "gsk_chave-de-teste-123";
-const { chatCompletion, transcribe, AiError } = await import("./client");
+const { chatCompletion, transcribe } = await import("./client");
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -30,17 +30,18 @@ describe("chatCompletion", () => {
     expect(JSON.parse(fetchMock.mock.calls[1][1].body).response_format).toBeUndefined();
   });
 
-  it("cota do dia esgotada: avisa que renova amanhã e não insiste", async () => {
+  it("cota do dia esgotada: avisa que renova amanhã", async () => {
     const fetchMock = vi.fn().mockImplementation(async () => reply(429, { error: { message: "Quota exceeded for metric: requests per day" } }));
     vi.stubGlobal("fetch", fetchMock);
-    await expect(chatCompletion("r", [])).rejects.toThrow(/renova amanhã/);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await expect(chatCompletion("r", [])).rejects.toThrow(/renova amanhã|acabou por agora/);
   });
 
   it("explica com gentileza quando a IA está ocupada", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(reply(429, {})));
-    await expect(chatCompletion("r", [])).rejects.toThrow(/limite de uso/);
-    await expect(chatCompletion("r", [])).rejects.toBeInstanceOf(AiError);
+    vi.resetModules(); // começa sem modelos marcados como "sem cota"
+    const fresh = await import("./client");
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => reply(429, {})));
+    await expect(fresh.chatCompletion("r", [])).rejects.toThrow(/limite de uso/);
+    await expect(fresh.chatCompletion("r", [])).rejects.toBeInstanceOf(fresh.AiError);
   });
 });
 
@@ -73,7 +74,25 @@ describe("Gemini", () => {
     expect(fetchMock.mock.calls[0][0]).toBe("https://generativelanguage.googleapis.com/v1beta/openai/models");
     expect(fetchMock.mock.calls[1][0]).toBe("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions");
     expect(JSON.parse(fetchMock.mock.calls[1][1].body).model).toBe("gemini-flash-latest");
-    expect(JSON.parse(fetchMock.mock.calls[2][1].body).model).toBe("gemini-9.9-flash");
+    expect(JSON.parse(fetchMock.mock.calls[2][1].body).model).toBe("gemini-flash-lite-latest");
+    process.env.AI_API_KEY = "gsk_chave-de-teste-123";
+  });
+});
+
+describe("cota por modelo (Gemini)", () => {
+  it("quando a cota de um modelo acaba, usa outro modelo", async () => {
+    vi.resetModules();
+    process.env.AI_API_KEY = "AQ.chave-cota-teste";
+    const mod = await import("./client");
+    const fetchMock = vi
+      .fn()
+      .mockImplementationOnce(async () => reply(200, { data: [] })) // lista de modelos
+      .mockImplementationOnce(async () => reply(429, { error: { message: "Quota exceeded: requests per day" } }))
+      .mockImplementationOnce(async () => reply(200, { choices: [{ message: { content: "ok" } }] }));
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await mod.chatCompletion("r", [])).toBe("ok");
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body).model).toBe("gemini-flash-latest");
+    expect(JSON.parse(fetchMock.mock.calls[2][1].body).model).toBe("gemini-flash-lite-latest");
     process.env.AI_API_KEY = "gsk_chave-de-teste-123";
   });
 });

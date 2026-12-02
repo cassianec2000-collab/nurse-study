@@ -5,7 +5,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, CircleCheck, CircleX, Stethoscope, TriangleAlert } from "lucide-react";
-import { Card, PageHeader, cx } from "@/components/ui";
+import { Card, PageHeader, btn, cx } from "@/components/ui";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { AI, isAiConfigured, aiProviderName } from "@/lib/ai/config";
@@ -34,7 +34,7 @@ const TABLES = [
   "wellbeing_checkins",
 ];
 
-async function runChecks(): Promise<Check[]> {
+async function runChecks(testAi: boolean): Promise<Check[]> {
   const checks: Check[] = [];
   if (!isSupabaseConfigured()) {
     return [{ label: "Conexão com o Supabase", status: "erro", fix: "Na Vercel, confira NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY e reimplante." }];
@@ -121,6 +121,12 @@ async function runChecks(): Promise<Check[]> {
   // IA
   if (!isAiConfigured()) {
     checks.push({ label: "IA (tutor, questões, resumos)", status: "erro", fix: "Na Vercel, adicione AI_API_KEY com a chave do Gemini (do Google AI Studio) e reimplante." });
+  } else if (!testAi) {
+    checks.push({
+      label: `IA configurada (${aiProviderName()})`,
+      status: "ok",
+      fix: "Para conferir se ela está respondendo, toque em “Testar a IA” abaixo (gasta 1 pergunta da cota).",
+    });
   } else {
     try {
       const t0 = Date.now();
@@ -153,8 +159,10 @@ async function runChecks(): Promise<Check[]> {
   return checks;
 }
 
-export default async function DiagnosticoPage() {
-  const checks = await runChecks();
+export default async function DiagnosticoPage({ searchParams }: PageProps<"/conta/diagnostico">) {
+  const params = await searchParams;
+  const testAi = params.testar === "ia";
+  const checks = await runChecks(testAi);
   const errors = checks.filter((c) => c.status === "erro").length;
   return (
     <div className="rise">
@@ -183,6 +191,14 @@ export default async function DiagnosticoPage() {
           </li>
         ))}
       </ul>
+      <div className="mt-5 flex flex-wrap gap-2">
+        <Link href="/conta/diagnostico?testar=ia" className={btn.primary}>
+          Testar a IA
+        </Link>
+        <Link href="/conta/diagnostico" className={btn.ghost}>
+          Atualizar
+        </Link>
+      </div>
     </div>
   );
 }

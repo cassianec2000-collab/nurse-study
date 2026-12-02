@@ -39,8 +39,15 @@ export function lastModelUsed() {
   return lastGoodModel;
 }
 
+/** Modelos cuja cota gratuita acabou: ficam de fora até a hora marcada */
+const exhaustedUntil = new Map<string, number>();
+function markExhausted(model: string, daily: boolean) {
+  // cota do dia: tenta de novo em 3 horas; cota por minuto: em 1 minuto
+  exhaustedUntil.set(model, Date.now() + (daily ? 3 * 3_600_000 : 60_000));
+}
+
 const TOTAL_BUDGET_MS = 45_000; // a Vercel corta em 60 s: paramos antes para dar uma mensagem clara
-const MAX_MODELS = 3; // no máximo 3 modelos por pergunta (poupa a cota gratuita)
+const MAX_MODELS = 4; // no máximo 4 modelos por pergunta
 
 export async function chatCompletion(
   system: string,
@@ -66,7 +73,9 @@ export async function chatCompletion(
   let lastStatus = 500;
   let lastDetail = "";
   const base = isGemini && !process.env.AI_MODEL ? await geminiModels() : AI.models;
-  const models = [...new Set([lastGoodModel, ...base].filter((m): m is string => Boolean(m)))].slice(0, MAX_MODELS);
+  const available = (m: string) => (exhaustedUntil.get(m) ?? 0) < Date.now();
+  const models = [...new Set([lastGoodModel, ...base].filter((m): m is string => Boolean(m)))].filter(available).slice(0, MAX_MODELS);
+  if (!models.length) throw new AiError("A cota gratuita de IA acabou por agora. Tente de novo mais tarde. 💜", 429);
 
   for (const model of models) {
     if (Date.now() > deadline - 3000) break; // sem tempo para outra tentativa
@@ -105,8 +114,12 @@ export async function chatCompletion(
     lastStatus = res.status;
     lastDetail = await errorDetail(res);
     if (model === lastGoodModel) lastGoodModel = null;
-    // 429 = cota gratuita esgotada: tentar outro modelo só gastaria mais
-    if (res.status === 429 || res.status === 401 || res.status === 403) break;
+    // 429 = cota deste modelo acabou: cada modelo do Gemini tem a sua cota, então tentamos o próximo
+    if (res.status === 429) {
+      markExhausted(model, /day|daily|per_day|PerDay/i.test(lastDetail));
+      continue;
+    }
+    if (res.status === 401 || res.status === 403) break;
   }
   throw new AiError(friendly(lastStatus, lastDetail), lastStatus);
 }
@@ -175,8 +188,13 @@ async function geminiModels(): Promise<string[]> {
   } catch {
     // sem a lista, usamos os nomes padrão
   }
-  // "flash-latest" primeiro (aponta para o Flash atual), depois os descobertos, depois os padrão
-  const list = [...new Set(["gemini-flash-latest", ...discovered.slice(0, 4), ...AI.models, "gemini-flash-lite-latest"])];
+  // Ordem: Flash atual → Flash-Lite (cota gratuita maior) → outros Flash e Lite descobertos.
+  // Cada modelo tem a sua própria cota diária: alternar entre eles rende mais perguntas grátis.
+  const flash = discovered.filter((m) => !m.includes("lite"));
+  const lite = discovered.filter((m) => m.includes("lite"));
+  const list = [
+    ...new Set(["gemini-flash-latest", "gemini-flash-lite-latest", flash[0], lite[0], ...AI.models, flash[1], lite[1]].filter((m): m is string => Boolean(m))),
+  ];
   cachedModels = { list, at: Date.now() };
   return list;
 }
