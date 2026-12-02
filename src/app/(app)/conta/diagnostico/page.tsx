@@ -87,7 +87,7 @@ async function runChecks(): Promise<Check[]> {
 
   // IA
   if (!isAiConfigured()) {
-    checks.push({ label: "IA (tutor, questões, resumos)", status: "erro", fix: "Na Vercel, adicione AI_API_KEY com a chave do Gemini (começa com AIza) e reimplante." });
+    checks.push({ label: "IA (tutor, questões, resumos)", status: "erro", fix: "Na Vercel, adicione AI_API_KEY com a chave do Gemini (do Google AI Studio) e reimplante." });
   } else {
     try {
       const raw = await chatCompletion('Responda apenas com o JSON {"ok": true}.', [{ role: "user", content: "teste" }], { maxTokens: 30 });

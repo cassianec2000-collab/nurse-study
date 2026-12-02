@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-process.env.AI_API_KEY = "chave-de-teste-123";
+process.env.AI_API_KEY = "gsk_chave-de-teste-123";
 const { chatCompletion, transcribe, AiError } = await import("./client");
 
 afterEach(() => vi.unstubAllGlobals());
@@ -16,7 +16,7 @@ describe("chatCompletion", () => {
     expect(await chatCompletion("regras", [{ role: "user", content: "oi" }])).toBe('{"resposta":"Oi"}');
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("https://api.groq.com/openai/v1/chat/completions");
-    expect(init.headers.Authorization).toBe("Bearer chave-de-teste-123");
+    expect(init.headers.Authorization).toBe("Bearer gsk_chave-de-teste-123");
     expect(JSON.parse(init.body).messages[0]).toEqual({ role: "system", content: "regras" });
   });
 
@@ -65,7 +65,28 @@ describe("Gemini", () => {
     expect(fetchMock.mock.calls[0][0]).toBe("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions");
     expect(JSON.parse(fetchMock.mock.calls[0][1].body).model).toBe("gemini-flash-latest");
     expect(JSON.parse(fetchMock.mock.calls[1][1].body).model).toBe("gemini-2.5-flash");
-    process.env.AI_API_KEY = "chave-de-teste-123";
+    process.env.AI_API_KEY = "gsk_chave-de-teste-123";
+  });
+});
+
+describe("formato novo de chave do Google", () => {
+  it("chave AQ. é reconhecida como Gemini e vai nos dois cabeçalhos", async () => {
+    vi.resetModules();
+    process.env.AI_API_KEY = "AQ.Ab8_formato_novo-de-teste";
+    const cfg = await import("./config");
+    expect(cfg.AI.provider).toBe("gemini");
+    const mod = await import("./client");
+    const fetchMock = vi.fn().mockResolvedValue(reply(200, { choices: [{ message: { content: "ok" } }] }));
+    vi.stubGlobal("fetch", fetchMock);
+    await mod.chatCompletion("r", []);
+    expect(fetchMock.mock.calls[0][1].headers["x-goog-api-key"]).toBe("AQ.Ab8_formato_novo-de-teste");
+    process.env.AI_API_KEY = "gsk_chave-de-teste-123";
+  });
+  it("chave gsk_ continua sendo Groq", async () => {
+    vi.resetModules();
+    process.env.AI_API_KEY = "gsk_chave_do_groq_123";
+    expect((await import("./config")).AI.provider).toBe("groq");
+    process.env.AI_API_KEY = "gsk_chave-de-teste-123";
   });
 });
 
@@ -76,6 +97,6 @@ describe("chave colada com espaços", () => {
     const cfg = await import("./config");
     expect(cfg.AI.apiKey).toBe("AIzaChaveComEspaco123456");
     expect(cfg.AI.provider).toBe("gemini");
-    process.env.AI_API_KEY = "chave-de-teste-123";
+    process.env.AI_API_KEY = "gsk_chave-de-teste-123";
   });
 });

@@ -33,7 +33,12 @@ export async function chatCompletion(
   const call = (b: object) =>
     fetch(`${AI.baseUrl}/chat/completions`, {
       method: "POST",
-      headers: { Authorization: `Bearer ${AI.apiKey}`, "Content-Type": "application/json" },
+      headers: {
+        Authorization: `Bearer ${AI.apiKey}`,
+        "Content-Type": "application/json",
+        // O Google também aceita a chave neste cabeçalho (vale para todos os formatos de chave)
+        ...(isGemini ? { "x-goog-api-key": AI.apiKey } : {}),
+      },
       body: JSON.stringify(b),
       signal: AbortSignal.timeout(55_000),
     });
@@ -79,7 +84,7 @@ async function errorDetail(res: Response): Promise<string> {
     const body = (await res.json()) as unknown;
     const first = Array.isArray(body) ? body[0] : body;
     const msg = (first as { error?: { message?: string } })?.error?.message ?? "";
-    return msg.replace(/AIza[\w-]+|gsk_[\w-]+/g, "[chave]");
+    return msg.replace(/AIza[\w-]+|AQ\.[\w.-]+|gsk_[\w-]+/g, "[chave]");
   } catch {
     return "";
   }

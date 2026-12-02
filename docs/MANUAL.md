@@ -24,7 +24,7 @@ Depois de mudar qualquer variável: **Implantações → ⋯ → Reimplantar**.
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Chave pública do Supabase | não |
 | `NEXT_PUBLIC_SITE_URL` | Link do app (para os e-mails) | não |
 | `NEXT_PUBLIC_CONTACT_EMAIL` | E-mail de contato na página de Privacidade (opcional) | não |
-| `AI_API_KEY` | Chave da IA: Gemini (começa com `AIza`) ou Groq (começa com `gsk_`). O app reconhece sozinho | **sim** |
+| `AI_API_KEY` | Chave da IA: Gemini (começa com `AQ.` ou `AIza`) ou Groq (começa com `gsk_`). O app reconhece sozinho | **sim** |
 | `AI_MODEL` | Modelo de conversa (opcional; Gemini: `gemini-flash-latest`, com reservas automáticas) | não |
 | `AI_STT_MODEL` | Só com Groq: modelo de voz → texto. Com Gemini, o próprio navegador reconhece a voz | não |
 | `AI_DAILY_MESSAGES` | Limite de mensagens de IA por estudante por dia (padrão 60) | não |

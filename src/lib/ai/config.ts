@@ -2,8 +2,8 @@
  * CONFIGURAÇÃO DA IA (lida só no servidor; a chave nunca vai para o navegador)
  *
  * A IA é "trocável". O app reconhece o serviço pela chave:
- *   - chave que começa com "AIza"  → Google Gemini (plano gratuito do Google AI Studio)
  *   - chave que começa com "gsk_"  → Groq
+ *   - qualquer outra (ex.: "AIza…" ou o formato novo "AQ.…") → Google Gemini (Google AI Studio)
  * Variáveis na Vercel:
  *   AI_API_KEY      → chave secreta (obrigatória)
  *   AI_BASE_URL     → endereço do serviço (opcional; definido pela chave)
@@ -20,9 +20,11 @@ export type AiProvider = "gemini" | "groq" | "outro";
 
 function detectProvider(): AiProvider {
   const base = process.env.AI_BASE_URL ?? "";
-  if (base.includes("generativelanguage.googleapis.com") || (!base && apiKey.includes("AIza"))) return "gemini";
-  if (base.includes("groq.com") || !base) return "groq";
-  return "outro";
+  if (base.includes("generativelanguage.googleapis.com")) return "gemini";
+  if (base.includes("groq.com")) return "groq";
+  if (base) return "outro";
+  // Sem endereço definido: decide pela chave
+  return apiKey.startsWith("gsk_") ? "groq" : "gemini";
 }
 
 const provider = detectProvider();
