@@ -9,7 +9,8 @@ Este manual explica, sem programação, como cuidar do app no dia a dia.
 | **Vercel** | Publica o app (o link público) | vercel.com |
 | **Supabase** | Contas, banco de dados e arquivos | supabase.com |
 | **GitHub** | Guarda o código | github.com/cassianec2000-collab/nurse-study |
-| **Google AI Studio (Gemini)** | IA do tutor, questões e resumos (grátis) | aistudio.google.com |
+| **Google AI Studio (Gemini)** | IA principal do tutor, questões e resumos (grátis) | aistudio.google.com |
+| **Mistral** | IA reserva: entra quando o Gemini fica sem cota (grátis) | console.mistral.ai |
 | **Google Cloud** | Voz natural e login com Google | console.cloud.google.com |
 
 Link do app: **https://nurse-study-six.vercel.app**
@@ -24,7 +25,10 @@ Depois de mudar qualquer variável: **Implantações → ⋯ → Reimplantar**.
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Chave pública do Supabase | não |
 | `NEXT_PUBLIC_SITE_URL` | Link do app (para os e-mails) | não |
 | `NEXT_PUBLIC_CONTACT_EMAIL` | E-mail de contato na página de Privacidade (opcional) | não |
-| `AI_API_KEY` | Chave da IA: Gemini (começa com `AQ.` ou `AIza`) ou Groq (começa com `gsk_`). O app reconhece sozinho | **sim** |
+| `AI_API_KEY` | Chave "principal" de qualquer IA (o app reconhece pelo formato) | **sim** |
+| `GEMINI_API_KEY` | Chave do Gemini | **sim** |
+| `MISTRAL_API_KEY` | Chave da Mistral (reserva) | **sim** |
+| `GROQ_API_KEY` | Chave do Groq (opcional; também transforma voz em texto) | **sim** |
 | `AI_MODEL` | Modelo de conversa (opcional; Gemini: `gemini-flash-latest`, com reservas automáticas) | não |
 | `AI_STT_MODEL` | Só com Groq: modelo de voz → texto. Com Gemini, o próprio navegador reconhece a voz | não |
 | `AI_DAILY_MESSAGES` | Limite de mensagens de IA por estudante por dia (padrão 60) | não |
@@ -34,6 +38,11 @@ Depois de mudar qualquer variável: **Implantações → ⋯ → Reimplantar**.
 | `TTS_DAILY_CHARS` | Caracteres de voz natural por estudante por dia (padrão 6000) | não |
 
 **Nunca** coloque chaves secretas no chat, no código ou no GitHub: só na Vercel.
+
+### Fila de IAs
+O app usa as IAs **em fila**: AI_API_KEY → Gemini → Mistral → Groq (só as que tiverem chave).
+Se uma ficar sem cota ou fora do ar, ele passa para a próxima sozinho. O **Diagnóstico** mostra a fila.
+Para usar só uma IA, deixe só a chave dela.
 
 ### Trocar a IA
 - **Hoje o app usa o Gemini.** A chave fica em aistudio.google.com → *Get API key*. Crie a chave num **projeto SEM faturamento**, para continuar no plano gratuito.

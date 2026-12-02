@@ -8,7 +8,7 @@ import { ArrowLeft, CircleCheck, CircleX, Stethoscope, TriangleAlert } from "luc
 import { Card, PageHeader, btn, cx } from "@/components/ui";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { AI, isAiConfigured, aiProviderName } from "@/lib/ai/config";
+import { AI, PROVIDERS, isAiConfigured, aiProviderName } from "@/lib/ai/config";
 import { isTtsConfigured } from "@/lib/ai/tts";
 import { chatCompletion, lastModelUsed } from "@/lib/ai/client";
 import { scriptForTable } from "@/lib/db-errors";
@@ -120,7 +120,16 @@ async function runChecks(testAi: boolean): Promise<Check[]> {
 
   // IA
   if (!isAiConfigured()) {
-    checks.push({ label: "IA (tutor, questões, resumos)", status: "erro", fix: "Na Vercel, adicione AI_API_KEY com a chave do Gemini (do Google AI Studio) e reimplante." });
+    checks.push({ label: "IA (tutor, questões, resumos)", status: "erro", fix: "Na Vercel, adicione GEMINI_API_KEY e/ou MISTRAL_API_KEY e reimplante." });
+  } else {
+    checks.push({
+      label: `Fila de IAs: ${PROVIDERS.map((p) => p.name).join(" → ")}`,
+      status: PROVIDERS.length > 1 ? "ok" : "aviso",
+      fix: PROVIDERS.length > 1 ? "Se a primeira ficar sem cota, o app usa a próxima sozinho." : "Só uma IA configurada: se a cota dela acabar, o tutor para até o dia seguinte. Dica: adicione MISTRAL_API_KEY como reserva.",
+    });
+  }
+  if (!isAiConfigured()) {
+    // já avisado acima
   } else if (!testAi) {
     checks.push({
       label: `IA configurada (${aiProviderName()})`,
@@ -141,7 +150,7 @@ async function runChecks(testAi: boolean): Promise<Check[]> {
       checks.push({
         label: `IA (${aiProviderName()})`,
         status: "erro",
-        fix: `${(e as Error).message} Confira se a chave em AI_API_KEY está completa, sem espaços${AI.provider === "gemini" ? ", e se foi criada no Google AI Studio" : ""}.`,
+        fix: `${(e as Error).message} Se o problema for a chave, confira na Vercel se ela está completa e sem espaços.`,
       });
     }
   }

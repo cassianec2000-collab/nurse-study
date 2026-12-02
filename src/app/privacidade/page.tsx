@@ -7,7 +7,7 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { Disclaimer } from "@/components/ui";
-import { AI, aiProviderName } from "@/lib/ai/config";
+import { aiProviderName } from "@/lib/ai/config";
 
 export const metadata: Metadata = { title: "Privacidade e Termos" };
 
@@ -60,9 +60,7 @@ export default function PrivacidadePage() {
         <p>
           As conversas com o tutor, as questões, os resumos e os trechos dos materiais usados nelas são processados por{" "}
           <strong>{aiProviderName()}</strong>.{" "}
-          {AI.provider === "gemini"
-            ? "No plano gratuito do Google, o conteúdo enviado pode ser lido e usado pelo Google para melhorar seus produtos. "
-            : ""}
+          Nos planos gratuitos, esses serviços podem ler e usar o conteúdo enviado para melhorar os próprios produtos.{" "}
           Por isso, <strong>não envie dados pessoais seus ou de outras pessoas</strong> nas conversas e nos materiais. A voz que você fala ao tutor é
           transformada em texto pelo serviço de IA ou pelo reconhecimento de voz do seu navegador ou celular, e a voz natural do tutor é gerada pelo
           Google Cloud.
