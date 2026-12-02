@@ -2,10 +2,10 @@
 /**
  * Formulários de Entrar / Criar conta / Esqueci a senha.
  */
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { Lock, Mail, UserRound } from "lucide-react";
-import { Field, FormMessage, SubmitButton, inputClass } from "@/components/form-bits";
+import { Field, FormMessage, SubmitButton, inputClass, useKeepFormAction } from "@/components/form-bits";
 import { btn, cx } from "@/components/ui";
 import { sendPasswordReset, signIn, signInWithGoogle, signUp } from "./actions";
 
@@ -24,9 +24,9 @@ function GoogleIcon() {
 
 export function AuthForms({ next, configured, notice, google }: { next: string; configured: boolean; notice?: string; google: boolean }) {
   const [tab, setTab] = useState<Tab>("entrar");
-  const [loginState, loginAction] = useActionState(signIn, null);
-  const [signupState, signupAction] = useActionState(signUp, null);
-  const [resetState, resetAction] = useActionState(sendPasswordReset, null);
+  const [loginState, loginSubmit, loginPending] = useKeepFormAction(signIn);
+  const [signupState, signupSubmit, signupPending] = useKeepFormAction(signUp);
+  const [resetState, resetSubmit, resetPending] = useKeepFormAction(sendPasswordReset);
 
   const titles: Record<Tab, [string, string]> = {
     entrar: ["Que bom te ver! 💜", "Entre para continuar seus estudos."],
@@ -66,7 +66,7 @@ export function AuthForms({ next, configured, notice, google }: { next: string; 
       )}
 
       {tab === "entrar" && (
-        <form action={loginAction} className="space-y-4">
+        <form onSubmit={loginSubmit} className="space-y-4">
           <input type="hidden" name="next" value={next} />
           <Field label="E-mail" icon={<Mail size={18} className="text-muted" aria-hidden />}>
             <input name="email" type="email" required autoComplete="email" placeholder="voce@email.com" className={inputClass} />
@@ -78,14 +78,14 @@ export function AuthForms({ next, configured, notice, google }: { next: string; 
             Esqueci minha senha
           </button>
           <FormMessage state={loginState} />
-          <SubmitButton pendingText="Entrando…" className="w-full">
+          <SubmitButton pendingText="Entrando…" className="w-full" busy={loginPending}>
             Entrar
           </SubmitButton>
         </form>
       )}
 
       {tab === "criar" && (
-        <form action={signupAction} className="space-y-4">
+        <form onSubmit={signupSubmit} className="space-y-4">
           <Field label="Como quer ser chamada?" icon={<UserRound size={18} className="text-muted" aria-hidden />}>
             <input name="name" required maxLength={80} autoComplete="given-name" placeholder="Seu nome" className={inputClass} />
           </Field>
@@ -106,19 +106,19 @@ export function AuthForms({ next, configured, notice, google }: { next: string; 
             </span>
           </label>
           <FormMessage state={signupState} />
-          <SubmitButton pendingText="Criando conta…" className="w-full">
+          <SubmitButton pendingText="Criando conta…" className="w-full" busy={signupPending}>
             Criar conta
           </SubmitButton>
         </form>
       )}
 
       {tab === "senha" && (
-        <form action={resetAction} className="mt-6 space-y-4">
+        <form onSubmit={resetSubmit} className="mt-6 space-y-4">
           <Field label="E-mail da sua conta" icon={<Mail size={18} className="text-muted" aria-hidden />}>
             <input name="email" type="email" required autoComplete="email" placeholder="voce@email.com" className={inputClass} />
           </Field>
           <FormMessage state={resetState} />
-          <SubmitButton pendingText="Enviando…" className="w-full">
+          <SubmitButton pendingText="Enviando…" className="w-full" busy={resetPending}>
             Enviar link
           </SubmitButton>
           <button type="button" onClick={() => setTab("entrar")} className={cx(btn.ghost, "w-full")}>

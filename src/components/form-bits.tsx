@@ -3,13 +3,28 @@
  * Pedacinhos de formulário: botão que mostra "Salvando…" e a mensagem de resultado.
  */
 import { useFormStatus } from "react-dom";
+import { startTransition, useActionState, type FormEvent } from "react";
 import { CircleCheck, LoaderCircle } from "lucide-react";
 import type { ReactNode } from "react";
 import { btn, cx, ErrorNote } from "./ui";
 import type { ActionState } from "@/lib/actions";
 
-export function SubmitButton({ children, pendingText = "Salvando…", className, variant = "primary" }: { children: ReactNode; pendingText?: string; className?: string; variant?: "primary" | "soft" | "ghost" }) {
-  const { pending } = useFormStatus();
+export function SubmitButton({
+  children,
+  pendingText = "Salvando…",
+  className,
+  variant = "primary",
+  busy,
+}: {
+  children: ReactNode;
+  pendingText?: string;
+  className?: string;
+  variant?: "primary" | "soft" | "ghost";
+  /** Use quando o formulário é enviado por useKeepFormAction */
+  busy?: boolean;
+}) {
+  const status = useFormStatus();
+  const pending = busy ?? status.pending;
   return (
     <button type="submit" disabled={pending} aria-busy={pending} className={cx(btn[variant], className)}>
       {pending ? (
@@ -48,3 +63,17 @@ export function Field({ label, icon, children, hint }: { label: string; icon?: R
 }
 
 export const inputClass = "min-h-12 w-full min-w-0 bg-transparent outline-none placeholder:text-muted/70";
+
+/**
+ * Igual ao useActionState, mas NÃO apaga o que a pessoa digitou quando dá erro.
+ * (Por padrão, o React limpa o formulário depois de enviar.)
+ */
+export function useKeepFormAction(action: (prev: ActionState, form: FormData) => Promise<ActionState>) {
+  const [state, dispatch, pending] = useActionState(action, null);
+  const onSubmit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const data = new FormData(e.currentTarget);
+    startTransition(() => dispatch(data));
+  };
+  return [state, onSubmit, pending] as const;
+}
