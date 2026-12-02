@@ -53,7 +53,7 @@ export function Field({ label, icon, children, hint }: { label: string; icon?: R
   return (
     <label className="block">
       <span className="text-sm font-medium">{label}</span>
-      <span className="mt-1 flex items-center gap-2 rounded-2xl border border-line bg-surface px-4 focus-within:border-primary">
+      <span className="mt-1 flex items-center gap-2 rounded-2xl border border-line bg-surface px-4 field-box">
         {icon}
         {children}
       </span>
@@ -62,7 +62,7 @@ export function Field({ label, icon, children, hint }: { label: string; icon?: R
   );
 }
 
-export const inputClass = "min-h-12 w-full min-w-0 bg-transparent outline-none placeholder:text-muted/70";
+export const inputClass = "field-bare min-h-12 w-full min-w-0 bg-transparent outline-none placeholder:text-muted/70";
 
 /**
  * Igual ao useActionState, mas NÃO apaga o que a pessoa digitou quando dá erro.

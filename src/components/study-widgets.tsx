@@ -194,13 +194,13 @@ function NumberField({ id, label, value, onChange, suffix }: { id: string; label
   return (
     <label htmlFor={id} className="block">
       <span className="text-sm font-medium text-muted">{label}</span>
-      <span className="mt-1 flex items-center rounded-2xl border border-line bg-bg focus-within:border-primary">
+      <span className="mt-1 flex items-center rounded-2xl border border-line bg-bg field-box">
         <input
           id={id}
           inputMode="decimal"
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          className="min-h-12 w-full min-w-0 bg-transparent px-3 outline-none"
+          className="field-bare min-h-12 w-full min-w-0 bg-transparent px-3 outline-none"
         />
         <span className="shrink-0 pr-3 text-sm text-muted">{suffix}</span>
       </span>

@@ -35,7 +35,7 @@ export function WelcomeForm({ name, semester }: { name: string; semester: number
       <form action={action} className="grid gap-4 p-6 sm:grid-cols-2">
         <label className="block sm:col-span-2">
           <span className="font-medium">Como você quer ser chamada?</span>
-          <span className="mt-1 flex items-center rounded-2xl border border-line bg-bg px-4 focus-within:border-primary">
+          <span className="mt-1 flex items-center rounded-2xl border border-line bg-bg px-4 field-box">
             <input name="full_name" required maxLength={80} defaultValue={name} placeholder="Seu nome ou apelido" autoComplete="given-name" className={inputClass} />
           </span>
         </label>

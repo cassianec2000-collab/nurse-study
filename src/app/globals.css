@@ -117,7 +117,24 @@ body {
 :focus-visible {
   outline: 3px solid var(--primary);
   outline-offset: 2px;
-  border-radius: 12px;
+}
+
+/* Campos de digitação: uma borda só, com brilho lilás suave quando selecionados
+   (sem o contorno extra por dentro da caixinha) */
+:where(input, textarea, select):focus,
+:where(input, textarea, select):focus-visible {
+  outline: none;
+}
+:where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select):focus {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 22%, transparent);
+}
+/* Campo "sem moldura" que fica dentro de uma caixinha: quem brilha é a caixinha */
+.field-bare:focus {
+  box-shadow: none !important;
+}
+.field-box:focus-within {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 22%, transparent);
 }
 
 /* ---------- Animações ---------- */
