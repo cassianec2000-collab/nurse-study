@@ -23,11 +23,15 @@ function friendly(status: number): string {
   return "A IA não respondeu agora. Tente de novo em instantes.";
 }
 
-export async function chatCompletion(system: string, history: ChatTurn[]): Promise<string> {
+export async function chatCompletion(
+  system: string,
+  history: ChatTurn[],
+  opts: { maxTokens?: number; temperature?: number } = {},
+): Promise<string> {
   const body = {
     model: AI.model,
-    temperature: 0.6,
-    max_tokens: 400,
+    temperature: opts.temperature ?? 0.6,
+    max_tokens: opts.maxTokens ?? 400,
     response_format: { type: "json_object" },
     messages: [{ role: "system", content: system }, ...history],
   };
@@ -36,7 +40,7 @@ export async function chatCompletion(system: string, history: ChatTurn[]): Promi
       method: "POST",
       headers: { Authorization: `Bearer ${AI.apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify(b),
-      signal: AbortSignal.timeout(30_000),
+      signal: AbortSignal.timeout(55_000),
     });
 
   let res = await call(body);

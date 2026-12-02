@@ -4,7 +4,7 @@
  */
 import type { Chunk } from "./context";
 
-export const TUTOR_MODE_IDS = ["simulado", "explique", "relampago", "caso", "plantao"] as const;
+export const TUTOR_MODE_IDS = ["simulado", "explique", "relampago", "caso", "plantao", "entrevista"] as const;
 export type TutorMode = (typeof TUTOR_MODE_IDS)[number];
 
 /** Instrução de cada modo */
@@ -19,6 +19,8 @@ const MODE_RULES: Record<TutorMode, string> = {
     "MODO CASO CLÍNICO: apresente um paciente FICTÍCIO (idade, queixa, sinais vitais) e conduza o raciocínio clínico passo a passo: o que avaliar, diagnósticos de enfermagem, intervenções e prioridades. Revele novas informações aos poucos.",
   plantao:
     "MODO PASSAGEM DE PLANTÃO: treine o método SBAR (Situação, Breve histórico, Avaliação, Recomendação). Dê um paciente FICTÍCIO, peça para a estudante passar o plantão e avalie cada parte do SBAR, apontando o que faltou.",
+  entrevista:
+    "MODO ENTREVISTA DE EMPREGO: você é a recrutadora de um hospital ou processo seletivo de Enfermagem. Faça UMA pergunta de entrevista por vez (apresentação, experiência de estágio, situações difíceis, trabalho em equipe, ética, por que esta vaga). Depois de cada resposta, dê um retorno curto e gentil: um ponto forte e uma dica para melhorar. No fim de 5 perguntas, faça um balanço.",
 };
 
 export type PromptInput = {
@@ -27,6 +29,7 @@ export type PromptInput = {
   scopeLabel: string | null; // ex.: "Aula 3 – Antibióticos" ou "Farmacologia (todos os materiais)"
   chunks: Chunk[];
   mistakes: string[];
+  focus?: string | null; // tema escolhido pela estudante (ex.: "punção venosa")
 };
 
 export function buildSystemPrompt(input: PromptInput): string {
@@ -57,7 +60,7 @@ CONTEÚDO E SEGURANÇA:
 - Se a estudante demonstrar sofrimento emocional intenso, acolha e lembre que o CVV atende 24 horas pelo telefone 188.
 - Recuse com educação assuntos fora de estudo e carreira em Enfermagem e saúde.
 
-${MODE_RULES[input.mode]}${materialBlock}${mistakesBlock}
+${MODE_RULES[input.mode]}${input.focus ? `\n\nTEMA DESTA CONVERSA (escolhido pela estudante): ${input.focus}. Mantenha a conversa nesse tema.` : ""}${materialBlock}${mistakesBlock}
 
 FORMATO DA RESPOSTA: responda SEMPRE com um JSON válido, sem nada antes ou depois:
 {"resposta": "o que você vai falar", "fonte": "material" ou "geral", "erro": "tema curto do erro da estudante, ou vazio"}

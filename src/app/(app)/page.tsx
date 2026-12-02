@@ -6,13 +6,13 @@
  */
 import Link from "next/link";
 import { ArrowRight, BookOpenText, CalendarDays, CalendarPlus, Flame, Layers, Lightbulb, Mic, Stethoscope, Target } from "lucide-react";
-import { Card, Disclaimer, IconBadge, Pill, PreviewPill, ProgressRing, SectionTitle, btn, cx } from "@/components/ui";
+import { Card, Disclaimer, IconBadge, Pill, ProgressRing, SectionTitle, btn, cx } from "@/components/ui";
 import { GreetingText } from "@/components/greeting-text";
 import { QuickLog } from "@/components/quick-log";
 import { WelcomeForm } from "@/components/welcome-form";
 import { InstallCard } from "@/components/install-app";
-import { MATERIALS, NEXT_EXAM, SAMPLE_USER } from "@/lib/sample-data";
-import { getStudyOverview, getUpcomingExams, getViewer } from "@/lib/data";
+import { getFlashcardStats, getPlanTasks, getStudyOverview, getUpcomingExams, getViewer, listMaterials } from "@/lib/data";
+import { PlanTasks } from "@/components/plan-tasks";
 import { formatMinutes, goalPercent } from "@/lib/study";
 
 function countdownText(days: number) {
@@ -22,7 +22,8 @@ function countdownText(days: number) {
 }
 
 export default async function HomePage() {
-  const [viewer, overview, exams] = await Promise.all([getViewer(), getStudyOverview(), getUpcomingExams()]);
+  const [viewer, overview, exams, tasks, flash, materials] = await Promise.all([getViewer(), getStudyOverview(), getUpcomingExams(), getPlanTasks(), getFlashcardStats(), listMaterials()]);
+  const todayTasks = tasks.filter((t) => t.task_date <= overview.today);
   const goal = viewer.dailyGoalMinutes;
   const pct = goalPercent(overview.todayMinutes, goal);
   const remaining = Math.max(0, goal - overview.todayMinutes);
@@ -127,13 +128,14 @@ export default async function HomePage() {
           <div className="flex items-start gap-3">
             <IconBadge icon={Layers} tone="teal" />
             <div>
-              <p className="font-semibold">{SAMPLE_USER.dueFlashcards} flashcards para revisar</p>
-              <p className="text-sm text-muted">A repetição espaçada escolheu os de hoje.</p>
-              <PreviewPill when="Etapa 5" />
+              <p className="font-semibold">
+                {flash.due.length ? `${flash.due.length} flashcards para revisar` : "Flashcards em dia! 🎉"}
+              </p>
+              <p className="text-sm text-muted">{flash.due.length ? "A repetição espaçada escolheu os de hoje." : "Crie cartões novos com a IA a partir dos seus materiais."}</p>
             </div>
           </div>
-          <Link href="/provas#flashcards" className={btn.soft + " mt-4"}>
-            Revisar agora <ArrowRight size={18} aria-hidden />
+          <Link href="/provas/flashcards" className={btn.soft + " mt-4"}>
+            {flash.due.length ? "Revisar agora" : "Abrir flashcards"} <ArrowRight size={18} aria-hidden />
           </Link>
         </Card>
       </div>
@@ -161,27 +163,13 @@ export default async function HomePage() {
                 {exam.discipline} · {countdownText(exam.inDays)}
               </p>
             </div>
-            <PreviewPill when="cronograma na Etapa 5" />
           </div>
-          <ul className="mt-4 space-y-2">
-            {NEXT_EXAM.plan.slice(0, 3).map((p) => (
-              <li key={p.task} className="flex items-center gap-3 rounded-2xl bg-surface-2 px-4 py-3">
-                <span
-                  className={cx(
-                    "flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2",
-                    p.done ? "border-teal-strong bg-teal-strong text-white" : "border-line",
-                  )}
-                  aria-label={p.done ? "Concluído" : "Pendente"}
-                >
-                  {p.done && "✓"}
-                </span>
-                <span className={cx("flex-1", p.done && "text-muted line-through")}>{p.task}</span>
-                <span className="text-sm text-muted">
-                  {p.day} · {p.minutes}min
-                </span>
-              </li>
-            ))}
-          </ul>
+          <h3 className="mb-2 mt-4 text-sm font-semibold text-muted">Tarefas de hoje</h3>
+          {todayTasks.length ? (
+            <PlanTasks tasks={todayTasks} today={overview.today} limit={4} />
+          ) : (
+            <p className="text-sm text-muted">Nada pendente para hoje no cronograma. Aproveite para revisar flashcards! 💜</p>
+          )}
         </Card>
       ) : (
         <Card className="flex flex-col items-start gap-3 sm:flex-row sm:items-center">
@@ -203,12 +191,22 @@ export default async function HomePage() {
             <h2 className="flex items-center gap-2 font-semibold">
               <BookOpenText size={18} className="text-primary-text" aria-hidden /> Continue de onde parou
             </h2>
-            <PreviewPill when="Etapa 3" />
           </div>
           <ul className="space-y-2">
-            {MATERIALS.slice(0, 2).map((m) => (
-              <li key={m.id}>
+            {materials.length === 0 && (
+              <li>
                 <Link href="/materiais" className="flex items-center justify-between gap-3 rounded-2xl px-3 py-2 hover:bg-surface-2">
+                  <span>
+                    <span className="block font-medium">Envie seu primeiro material</span>
+                    <span className="block text-sm text-muted">PDF, foto do caderno ou slides</span>
+                  </span>
+                  <ArrowRight size={18} className="text-muted" aria-hidden />
+                </Link>
+              </li>
+            )}
+            {materials.slice(0, 2).map((m) => (
+              <li key={m.id}>
+                <Link href={`/materiais/${m.id}`} className="flex items-center justify-between gap-3 rounded-2xl px-3 py-2 hover:bg-surface-2">
                   <span>
                     <span className="block font-medium">{m.title}</span>
                     <span className="block text-sm text-muted">{m.discipline}</span>

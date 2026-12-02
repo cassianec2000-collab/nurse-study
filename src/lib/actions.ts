@@ -8,6 +8,8 @@ import { redirect } from "next/navigation";
 import { createClient } from "./supabase/server";
 import { isSupabaseConfigured } from "./supabase/config";
 import { localDateString } from "./study";
+import { buildStudyPlan } from "./planner";
+import { review, type Grade } from "./srs";
 
 export type ActionState = { ok: boolean; message: string } | null;
 
@@ -60,10 +62,21 @@ export async function addExam(_prev: ActionState, form: FormData): Promise<Actio
   if (examDate < localDateString()) return { ok: false, message: "A data da prova já passou." };
   const a = await authed();
   if (!a) return { ok: false, message: "Entre na sua conta para salvar." };
-  const { error } = await a.supabase.from("exams").insert({ user_id: a.user.id, title, discipline, exam_date: examDate });
-  if (error) return { ok: false, message: "Não consegui salvar a prova. Tente de novo." };
+  const { data: exam, error } = await a.supabase
+    .from("exams")
+    .insert({ user_id: a.user.id, title, discipline, exam_date: examDate })
+    .select("id")
+    .single();
+  if (error || !exam) return { ok: false, message: "Não consegui salvar a prova. Tente de novo." };
+
+  // Cronograma automático: usa os temas dos seus materiais desta disciplina
+  const { data: mats } = await a.supabase.from("materials").select("topic, title").eq("discipline", discipline).limit(30);
+  const topics = (mats ?? []).map((m) => m.topic || m.title);
+  const plan = buildStudyPlan({ today: localDateString(), examDate, discipline, topics });
+  if (plan.length) await a.supabase.from("exam_tasks").insert(plan.map((t) => ({ ...t, user_id: a.user.id, exam_id: exam.id })));
+
   revalidatePath("/", "layout");
-  return { ok: true, message: "Prova salva! Vou te lembrar da contagem regressiva." };
+  return { ok: true, message: `Prova salva! Montei um cronograma com ${plan.length} tarefas até o dia da prova. 📅` };
 }
 
 export async function deleteExam(id: string): Promise<ActionState> {
@@ -179,4 +192,160 @@ export async function resolveMistake(id: string): Promise<ActionState> {
   await a.supabase.from("tutor_mistakes").update({ resolved: true }).eq("id", id);
   revalidatePath("/tutor");
   return { ok: true, message: "Marcado como aprendido! 🎉" };
+}
+
+/* ---------- Cronograma ---------- */
+export async function toggleTask(id: string, done: boolean): Promise<ActionState> {
+  if (!isSupabaseConfigured()) return DEMO_MSG;
+  const a = await authed();
+  if (!a) return { ok: false, message: "Entre na sua conta." };
+  await a.supabase.from("exam_tasks").update({ done }).eq("id", id);
+  revalidatePath("/", "layout");
+  return { ok: true, message: done ? "Tarefa concluída! 💪" : "Tarefa reaberta." };
+}
+
+/* ---------- Questões ---------- */
+const Q_KINDS = ["multipla", "discursiva", "caso", "calculo"];
+export async function saveAttempt(input: { discipline: string; kind: string; question: unknown; answer: string; correct: boolean }): Promise<ActionState> {
+  if (!isSupabaseConfigured()) return DEMO_MSG;
+  if (!Q_KINDS.includes(input.kind)) return { ok: false, message: "Tipo inválido." };
+  const question = JSON.stringify(input.question ?? {});
+  if (question.length > 12000) return { ok: false, message: "Questão grande demais." };
+  const a = await authed();
+  if (!a) return { ok: false, message: "Entre na sua conta." };
+  await a.supabase.from("question_attempts").insert({
+    user_id: a.user.id,
+    discipline: String(input.discipline ?? "").slice(0, 60),
+    kind: input.kind,
+    question: JSON.parse(question),
+    answer: String(input.answer ?? "").slice(0, 4000),
+    correct: Boolean(input.correct),
+  });
+  revalidatePath("/progresso");
+  return { ok: true, message: input.correct ? "Acerto registrado!" : "Guardei no seu banco de erros." };
+}
+
+export async function markReviewed(id: string): Promise<ActionState> {
+  if (!isSupabaseConfigured()) return DEMO_MSG;
+  const a = await authed();
+  if (!a) return { ok: false, message: "Entre na sua conta." };
+  await a.supabase.from("question_attempts").update({ reviewed: true }).eq("id", id);
+  revalidatePath("/provas/erros");
+  return { ok: true, message: "Tirado do banco de erros. 🎉" };
+}
+
+/* ---------- Flashcards ---------- */
+export async function addFlashcards(cards: { frente: string; verso: string }[], discipline: string): Promise<ActionState> {
+  if (!isSupabaseConfigured()) return DEMO_MSG;
+  const rows = (Array.isArray(cards) ? cards : [])
+    .slice(0, 30)
+    .map((c) => ({ front: String(c.frente ?? "").trim().slice(0, 500), back: String(c.verso ?? "").trim().slice(0, 1000) }))
+    .filter((c) => c.front && c.back);
+  if (!rows.length) return { ok: false, message: "Nenhum cartão para salvar." };
+  const a = await authed();
+  if (!a) return { ok: false, message: "Entre na sua conta." };
+  const { error } = await a.supabase
+    .from("flashcards")
+    .insert(rows.map((r) => ({ ...r, user_id: a.user.id, discipline: String(discipline ?? "").slice(0, 60), due_date: localDateString() })));
+  if (error) return { ok: false, message: "Não consegui salvar os cartões." };
+  revalidatePath("/", "layout");
+  return { ok: true, message: `${rows.length} cartões adicionados à sua revisão de hoje!` };
+}
+
+export async function createFlashcard(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const r = await addFlashcards([{ frente: text(form, "front", 500), verso: text(form, "back", 1000) }], text(form, "discipline", 60));
+  return r?.ok ? { ok: true, message: "Cartão criado!" } : r;
+}
+
+export async function reviewFlashcard(id: string, grade: Grade): Promise<ActionState> {
+  if (!isSupabaseConfigured()) return DEMO_MSG;
+  if (!["errei", "dificil", "facil"].includes(grade)) return { ok: false, message: "Inválido." };
+  const a = await authed();
+  if (!a) return { ok: false, message: "Entre na sua conta." };
+  const { data: card } = await a.supabase.from("flashcards").select("ease, interval_days, repetitions").eq("id", id).maybeSingle();
+  if (!card) return { ok: false, message: "Cartão não encontrado." };
+  await a.supabase.from("flashcards").update(review(card, grade, localDateString())).eq("id", id);
+  return { ok: true, message: "" };
+}
+
+export async function deleteFlashcard(id: string): Promise<ActionState> {
+  if (!isSupabaseConfigured()) return DEMO_MSG;
+  const a = await authed();
+  if (!a) return { ok: false, message: "Entre na sua conta." };
+  await a.supabase.from("flashcards").delete().eq("id", id);
+  revalidatePath("/provas/flashcards");
+  return { ok: true, message: "Cartão apagado." };
+}
+
+/* ---------- Resumos e mapas ---------- */
+export async function saveNote(input: { materialId: string | null; kind: "resumo" | "mapa"; title: string; content: unknown }): Promise<ActionState> {
+  if (!isSupabaseConfigured()) return DEMO_MSG;
+  const content = JSON.stringify(input.content ?? {});
+  if (content.length > 30000 || !["resumo", "mapa"].includes(input.kind)) return { ok: false, message: "Conteúdo inválido." };
+  const a = await authed();
+  if (!a) return { ok: false, message: "Entre na sua conta." };
+  const { error } = await a.supabase.from("study_notes").insert({
+    user_id: a.user.id,
+    material_id: input.materialId && /^[0-9a-f-]{36}$/i.test(input.materialId) ? input.materialId : null,
+    kind: input.kind,
+    title: String(input.title ?? "Resumo").slice(0, 160) || "Resumo",
+    content: JSON.parse(content),
+  });
+  if (error) return { ok: false, message: "Não consegui salvar." };
+  revalidatePath("/provas/resumos");
+  return { ok: true, message: "Salvo na sua lista de resumos!" };
+}
+
+export async function deleteNote(id: string): Promise<ActionState> {
+  if (!isSupabaseConfigured()) return DEMO_MSG;
+  const a = await authed();
+  if (!a) return { ok: false, message: "Entre na sua conta." };
+  await a.supabase.from("study_notes").delete().eq("id", id);
+  revalidatePath("/provas/resumos");
+  return { ok: true, message: "Apagado." };
+}
+
+/* ---------- Carreira e bem-estar ---------- */
+export async function saveCareerGoal(_prev: ActionState, form: FormData): Promise<ActionState> {
+  if (!isSupabaseConfigured()) return DEMO_MSG;
+  const horizon = Number(form.get("horizon"));
+  const progress = Math.max(0, Math.min(100, Math.round(Number(form.get("progress")) || 0)));
+  if (![1, 5, 10].includes(horizon)) return { ok: false, message: "Meta inválida." };
+  const a = await authed();
+  if (!a) return { ok: false, message: "Entre na sua conta." };
+  const { error } = await a.supabase
+    .from("career_goals")
+    .upsert({ user_id: a.user.id, horizon, goal: text(form, "goal", 300), progress, updated_at: new Date().toISOString() });
+  if (error) return { ok: false, message: "Não consegui salvar a meta." };
+  revalidatePath("/carreira");
+  return { ok: true, message: "Meta salva! ✨" };
+}
+
+export async function wellbeingCheckin(mood: number): Promise<ActionState> {
+  if (!isSupabaseConfigured()) return DEMO_MSG;
+  if (![1, 2, 3, 4].includes(mood)) return { ok: false, message: "Inválido." };
+  const a = await authed();
+  if (!a) return { ok: false, message: "Entre na sua conta." };
+  await a.supabase.from("wellbeing_checkins").insert({ user_id: a.user.id, mood });
+  return { ok: true, message: "Obrigada por compartilhar. 💜" };
+}
+
+/** Refaz o cronograma de uma prova (para provas criadas antes do cronograma existir) */
+export async function rebuildPlan(examId: string): Promise<ActionState> {
+  if (!isSupabaseConfigured()) return DEMO_MSG;
+  const a = await authed();
+  if (!a) return { ok: false, message: "Entre na sua conta." };
+  const { data: exam } = await a.supabase.from("exams").select("id, discipline, exam_date").eq("id", examId).maybeSingle();
+  if (!exam) return { ok: false, message: "Prova não encontrada." };
+  const { data: mats } = await a.supabase.from("materials").select("topic, title").eq("discipline", exam.discipline).limit(30);
+  const plan = buildStudyPlan({
+    today: localDateString(),
+    examDate: exam.exam_date,
+    discipline: exam.discipline,
+    topics: (mats ?? []).map((m) => m.topic || m.title),
+  });
+  await a.supabase.from("exam_tasks").delete().eq("exam_id", exam.id);
+  if (plan.length) await a.supabase.from("exam_tasks").insert(plan.map((t) => ({ ...t, user_id: a.user.id, exam_id: exam.id })));
+  revalidatePath("/", "layout");
+  return { ok: true, message: "Cronograma atualizado com seus materiais!" };
 }

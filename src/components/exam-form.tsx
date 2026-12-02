@@ -3,8 +3,8 @@
  * Formulário "Nova prova" e lista das provas cadastradas.
  */
 import { useActionState, useRef, useTransition, useEffect } from "react";
-import { CalendarDays, Trash2 } from "lucide-react";
-import { addExam, deleteExam } from "@/lib/actions";
+import { CalendarDays, RefreshCw, Trash2 } from "lucide-react";
+import { addExam, deleteExam, rebuildPlan } from "@/lib/actions";
 import { Field, FormMessage, SubmitButton, inputClass } from "./form-bits";
 import { DISCIPLINES } from "@/lib/sample-data";
 import type { Exam } from "@/lib/data";
@@ -64,6 +64,16 @@ export function ExamList({ exams }: { exams: Exam[] }) {
               {e.discipline} · {new Date(e.exam_date + "T12:00:00").toLocaleDateString("pt-BR", { day: "2-digit", month: "short" })}
             </span>
           </span>
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => start(async () => void (await rebuildPlan(e.id)))}
+            className="rounded-xl p-2 text-muted hover:bg-primary-soft hover:text-primary-text"
+            aria-label={`Refazer o cronograma de ${e.title}`}
+            title="Refazer cronograma com meus materiais"
+          >
+            <RefreshCw size={18} className={pending ? "animate-spin" : ""} />
+          </button>
           <button
             type="button"
             disabled={pending}

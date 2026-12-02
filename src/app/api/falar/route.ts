@@ -8,6 +8,9 @@ import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { TTS, isTtsConfigured, synthesize } from "@/lib/ai/tts";
 import { localDateString } from "@/lib/study";
 
+// Tempo máximo de resposta (segundos) na Vercel
+export const maxDuration = 60;
+
 export async function POST(request: NextRequest) {
   if (!isSupabaseConfigured() || !isTtsConfigured()) return new NextResponse(null, { status: 204 });
   const supabase = await createClient();

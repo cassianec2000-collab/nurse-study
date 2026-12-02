@@ -119,6 +119,7 @@ export const TUTOR_MODES = [
   { id: "relampago", label: "Revisão relâmpago", hint: "Perguntas rápidas em 5 minutos." },
   { id: "caso", label: "Caso clínico", hint: "Um paciente fictício para raciocinar junto." },
   { id: "plantao", label: "Passagem de plantão", hint: "Treine o SBAR comigo." },
+  { id: "entrevista", label: "Entrevista de emprego", hint: "Eu sou a recrutadora: treine suas respostas." },
 ] as const;
 
 export type ChatMessage = {

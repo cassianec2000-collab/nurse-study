@@ -4,15 +4,16 @@
  */
 import type { Metadata } from "next";
 import { ChartNoAxesColumnIncreasing, Clock, Flame, Lock, Medal, Target, TrendingDown, Trophy } from "lucide-react";
-import { Card, IconBadge, PageHeader, Pill, PreviewPill, ProgressBar, SectionTitle } from "@/components/ui";
-import { getStudyOverview, getViewer } from "@/lib/data";
-import { ACCURACY, ACHIEVEMENTS, WEAK_POINTS } from "@/lib/sample-data";
+import Link from "next/link";
+import { Card, IconBadge, PageHeader, Pill, ProgressBar, SectionTitle } from "@/components/ui";
+import { getProgressStats, getStudyOverview, getViewer } from "@/lib/data";
 import { formatMinutes } from "@/lib/study";
 
 export const metadata: Metadata = { title: "Progresso" };
 
 export default async function ProgressoPage() {
-  const [viewer, overview] = await Promise.all([getViewer(), getStudyOverview()]);
+  const [viewer, overview, stats] = await Promise.all([getViewer(), getStudyOverview(), getProgressStats()]);
+  const unlocked = stats.achievements.filter((a) => a.unlocked).length;
   const WEEK = overview.week;
   const totalWeek = overview.weekTotal;
   const goal = viewer.dailyGoalMinutes;
@@ -30,8 +31,8 @@ export default async function ProgressoPage() {
         {[
           { icon: Clock, tone: "primary", label: "Nesta semana", value: formatMinutes(totalWeek) },
           { icon: Flame, tone: "pink", label: "Sequência", value: `${overview.streak} ${overview.streak === 1 ? "dia" : "dias"}` },
-          { icon: Target, tone: "teal", label: "Acerto geral", value: "Em breve" },
-          { icon: Trophy, tone: "amber", label: "Conquistas", value: "Em breve" },
+          { icon: Target, tone: "teal", label: "Acerto geral", value: stats.overall === null ? "—" : `${stats.overall}%` },
+          { icon: Trophy, tone: "amber", label: "Conquistas", value: `${unlocked} de ${stats.achievements.length}` },
         ].map((s) => (
           <li key={s.label}>
             <Card as="div" className="p-4">
@@ -96,48 +97,51 @@ export default async function ProgressoPage() {
 
         {/* Acerto por disciplina */}
         <Card>
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="font-semibold">Acerto por disciplina</h2>
-            <PreviewPill when="Etapa 5" />
-          </div>
-          <p className="text-sm text-muted">Nas questões dos últimos 30 dias.</p>
+          <h2 className="font-semibold">Acerto por disciplina</h2>
+          <p className="text-sm text-muted">Nas questões dos últimos 30 dias ({stats.totalAttempts} respondidas).</p>
+          {stats.accuracy.length === 0 && (
+            <p className="mt-4 text-sm text-muted">
+              Responda questões em <Link href="/provas/questoes" className="font-semibold text-primary-text underline">Provas → Questões</Link> para ver seu acerto aqui.
+            </p>
+          )}
           <ul className="mt-4 space-y-4">
-            {ACCURACY.map((a) => (
+            {stats.accuracy.map((a) => (
               <li key={a.discipline}>
                 <div className="mb-1 flex justify-between text-sm">
                   <span className="font-medium">{a.discipline}</span>
-                  <span className="tabular-nums text-muted">{a.pct}%</span>
+                  <span className="tabular-nums text-muted">
+                    {a.pct}% <span className="text-xs">({a.total})</span>
+                  </span>
                 </div>
-                <ProgressBar value={a.pct} label={`Acerto em ${a.discipline}`} />
+                <ProgressBar value={a.pct} tone={a.pct >= 70 ? "teal" : a.pct >= 50 ? "amber" : "pink"} label={`Acerto em ${a.discipline}`} />
               </li>
             ))}
           </ul>
         </Card>
       </div>
 
-      <SectionTitle action={<PreviewPill when="Etapa 5" />}>Pontos para reforçar</SectionTitle>
+      <SectionTitle>Pontos para reforçar</SectionTitle>
+      {stats.mistakes.length === 0 && <p className="text-sm text-muted">Quando você errar algo com o tutor, o tema aparece aqui para revisar. 💜</p>}
       <ul className="grid gap-3 sm:grid-cols-3">
-        {WEAK_POINTS.map((w) => (
+        {stats.mistakes.map((w) => (
           <li key={w.topic}>
             <Card as="div" className="p-4">
               <div className="flex items-center gap-2">
                 <TrendingDown size={18} className="text-pink-strong" aria-hidden />
                 <p className="font-semibold">{w.topic}</p>
               </div>
-              <p className="mt-1 text-sm text-muted">
-                {w.discipline} · {w.errors} erros recentes
-              </p>
-              <button type="button" className="mt-3 text-sm font-semibold text-primary-text hover:underline">
+              <p className="mt-1 text-sm text-muted">{w.discipline || "Erro com o tutor"}</p>
+              <Link href={`/tutor?modo=explique&tema=${encodeURIComponent(w.topic)}`} className="mt-3 inline-block text-sm font-semibold text-primary-text hover:underline">
                 Revisar com o tutor →
-              </button>
+              </Link>
             </Card>
           </li>
         ))}
       </ul>
 
-      <SectionTitle action={<PreviewPill when="Etapa 6" />}>Conquistas</SectionTitle>
+      <SectionTitle>Conquistas</SectionTitle>
       <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {ACHIEVEMENTS.map((a) => (
+        {stats.achievements.map((a) => (
           <li key={a.title}>
             <Card as="div" className={"flex items-center gap-3 p-4 " + (a.unlocked ? "" : "opacity-60")}>
               <span
@@ -162,8 +166,8 @@ export default async function ProgressoPage() {
         <ul className="space-y-4">
           {[
             { t: `Estudar ${weeklyGoalHours} horas`, done: totalWeek / 60, total: weeklyGoalHours, unit: "h" },
-            { t: "Fazer 100 questões", done: 64, total: 100, unit: "" },
-            { t: "3 simulados orais", done: 2, total: 3, unit: "" },
+            { t: "Responder 50 questões no mês", done: Math.min(stats.totalAttempts, 50), total: 50, unit: "" },
+            { t: "5 conversas com o tutor", done: Math.min(stats.tutorSessions, 5), total: 5, unit: "" },
           ].map((g) => (
             <li key={g.t}>
               <div className="mb-1 flex justify-between text-sm">
@@ -178,7 +182,9 @@ export default async function ProgressoPage() {
             </li>
           ))}
         </ul>
-        <Pill tone="teal" className="mt-4">Você está no ritmo! 💜</Pill>
+        <Pill tone="teal" className="mt-4">
+          {overview.weekTotal >= viewer.dailyGoalMinutes * 3 ? "Você está no ritmo! 💜" : "Cada minuto conta. Bora! 💜"}
+        </Pill>
       </Card>
     </div>
   );

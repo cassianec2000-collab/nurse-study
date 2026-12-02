@@ -10,7 +10,7 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "./supabase/server";
 import { isSupabaseConfigured } from "./supabase/config";
-import { MATERIALS, SAMPLE_USER, WEEK_HOURS } from "./sample-data";
+import { ACCURACY, MATERIALS, SAMPLE_FLASHCARDS, SAMPLE_USER, WEAK_POINTS, WEEK_HOURS } from "./sample-data";
 import { addDays, computeStreak, diffDays, localDateString, minutesOn, weekMinutes } from "./study";
 
 export type Viewer = {
@@ -259,4 +259,167 @@ export const getTutorData = cache(async () => {
     supabase.from("tutor_mistakes").select("id, topic").eq("resolved", false).order("created_at", { ascending: false }).limit(8),
   ]);
   return { materials: materials.data ?? [], mistakes: (mistakes.data ?? []) as Mistake[] };
+});
+
+/* ============================ ETAPA 5 ============================ */
+
+export type ExamTask = { id: string; exam_id: string; task_date: string; title: string; minutes: number; done: boolean };
+
+/** Tarefas do cronograma: de hoje em diante (e atrasadas não feitas dos últimos 3 dias) */
+export const getPlanTasks = cache(async (): Promise<ExamTask[]> => {
+  const viewer = await getViewer();
+  const today = localDateString();
+  if (viewer.demo) {
+    const { buildStudyPlan } = await import("./planner");
+    return buildStudyPlan({ today, examDate: addDays(today, 6), discipline: "Farmacologia", topics: ["Antimicrobianos", "Analgésicos"] }).map((t, i) => ({
+      ...t,
+      id: `demo-${i}`,
+      exam_id: "demo",
+      done: i === 0,
+    }));
+  }
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("exam_tasks")
+    .select("id, exam_id, task_date, title, minutes, done")
+    .gte("task_date", addDays(today, -3))
+    .order("task_date")
+    .order("position")
+    .limit(200);
+  return (data ?? []).filter((t) => t.task_date >= today || !t.done);
+});
+
+export type FlashcardRow = { id: string; front: string; back: string; discipline: string; ease: number; interval_days: number; repetitions: number };
+
+export const getFlashcardStats = cache(async () => {
+  const viewer = await getViewer();
+  if (viewer.demo) {
+    const due = SAMPLE_FLASHCARDS.map((c, i) => ({ id: `demo-${i}`, front: c.front, back: c.back, discipline: "Fundamentos", ease: 2.5, interval_days: 0, repetitions: 0 }));
+    return { due, total: 42 };
+  }
+  const supabase = await createClient();
+  const today = localDateString();
+  const [due, total] = await Promise.all([
+    supabase.from("flashcards").select("id, front, back, discipline, ease, interval_days, repetitions").lte("due_date", today).order("due_date").limit(100),
+    supabase.from("flashcards").select("id", { count: "exact", head: true }),
+  ]);
+  return { due: (due.data ?? []) as FlashcardRow[], total: total.count ?? 0 };
+});
+
+export type Attempt = { id: string; discipline: string; kind: string; question: Record<string, unknown>; answer: string; correct: boolean; created_at: string };
+
+/** Banco de erros: respostas erradas ainda não revisadas */
+export const getWrongAttempts = cache(async (): Promise<Attempt[]> => {
+  const viewer = await getViewer();
+  if (viewer.demo) {
+    return [
+      {
+        id: "demo-e1",
+        discipline: "Farmacologia",
+        kind: "multipla",
+        question: { enunciado: "Qual efeito adverso exige monitorar a função renal no uso de gentamicina?", alternativas: ["Hepatotoxicidade", "Nefrotoxicidade", "Hiperglicemia", "Fotossensibilidade"], correta: 1, explicacao: "Aminoglicosídeos são nefrotóxicos e ototóxicos." },
+        answer: "Hepatotoxicidade",
+        correct: false,
+        created_at: new Date().toISOString(),
+      },
+    ];
+  }
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("question_attempts")
+    .select("id, discipline, kind, question, answer, correct, created_at")
+    .eq("correct", false)
+    .eq("reviewed", false)
+    .order("created_at", { ascending: false })
+    .limit(50);
+  return (data ?? []) as Attempt[];
+});
+
+export type Note = { id: string; kind: "resumo" | "mapa"; title: string; content: unknown; created_at: string };
+
+export const getNotes = cache(async (): Promise<Note[]> => {
+  const viewer = await getViewer();
+  if (viewer.demo) return [];
+  const supabase = await createClient();
+  const { data } = await supabase.from("study_notes").select("id, kind, title, content, created_at").order("created_at", { ascending: false }).limit(50);
+  return (data ?? []) as Note[];
+});
+
+export type CareerGoal = { horizon: 1 | 5 | 10; goal: string; progress: number };
+
+export const getCareerGoals = cache(async (): Promise<CareerGoal[]> => {
+  const viewer = await getViewer();
+  const defaults: CareerGoal[] = [
+    { horizon: 1, goal: "", progress: 0 },
+    { horizon: 5, goal: "", progress: 0 },
+    { horizon: 10, goal: "", progress: 0 },
+  ];
+  if (viewer.demo) {
+    return [
+      { horizon: 1, goal: "Formar com boas notas e passar no estágio da UTI", progress: 55 },
+      { horizon: 5, goal: "Residência em Terapia Intensiva concluída", progress: 10 },
+      { horizon: 10, goal: "Coordenar uma equipe de enfermagem e dar aulas", progress: 3 },
+    ];
+  }
+  const supabase = await createClient();
+  const { data } = await supabase.from("career_goals").select("horizon, goal, progress");
+  return defaults.map((d) => (data ?? []).find((g) => g.horizon === d.horizon) ?? d) as CareerGoal[];
+});
+
+/** Números para a aba Progresso: acerto por disciplina, pontos fracos e conquistas */
+export const getProgressStats = cache(async () => {
+  const viewer = await getViewer();
+  const [overview, flash] = await Promise.all([getStudyOverview(), getFlashcardStats()]);
+  let attempts: { discipline: string; correct: boolean; question: Record<string, unknown> }[] = [];
+  let mistakes: { topic: string; discipline: string }[] = [];
+  let tutorSessions = 0;
+  let materialsCount = 0;
+  if (viewer.demo) {
+    attempts = ACCURACY.flatMap((a) =>
+      Array.from({ length: 20 }, (_, i) => ({ discipline: a.discipline, correct: i < Math.round(a.pct / 5), question: {} })),
+    );
+    mistakes = WEAK_POINTS.map((w) => ({ topic: w.topic, discipline: w.discipline }));
+    tutorSessions = 12;
+    materialsCount = 5;
+  } else {
+    const supabase = await createClient();
+    const since = addDays(localDateString(), -30);
+    const [a, m, t, mat] = await Promise.all([
+      supabase.from("question_attempts").select("discipline, correct, question").gte("created_at", since).limit(2000),
+      supabase.from("tutor_mistakes").select("topic, discipline").eq("resolved", false).order("created_at", { ascending: false }).limit(6),
+      supabase.from("study_sessions").select("id", { count: "exact", head: true }).eq("kind", "tutor"),
+      supabase.from("materials").select("id", { count: "exact", head: true }),
+    ]);
+    attempts = (a.data ?? []) as typeof attempts;
+    mistakes = m.data ?? [];
+    tutorSessions = t.count ?? 0;
+    materialsCount = mat.count ?? 0;
+  }
+
+  const byDiscipline = new Map<string, { total: number; right: number }>();
+  for (const at of attempts) {
+    const key = at.discipline || "Geral";
+    const cur = byDiscipline.get(key) ?? { total: 0, right: 0 };
+    cur.total++;
+    if (at.correct) cur.right++;
+    byDiscipline.set(key, cur);
+  }
+  const accuracy = [...byDiscipline.entries()]
+    .map(([discipline, v]) => ({ discipline, pct: Math.round((v.right / v.total) * 100), total: v.total }))
+    .sort((x, y) => y.pct - x.pct);
+  const totalAttempts = attempts.length;
+  const overall = totalAttempts ? Math.round((attempts.filter((a) => a.correct).length / totalAttempts) * 100) : null;
+
+  const achievements = [
+    { title: "Primeiro passo", desc: "Estudar pela primeira vez", unlocked: overview.studiedDates.size > 0 },
+    { title: "Primeira semana", desc: "7 dias seguidos", unlocked: overview.streak >= 7 },
+    { title: "Maratonista", desc: "30 dias seguidos", unlocked: overview.streak >= 30 },
+    { title: "Voz confiante", desc: "5 conversas com o tutor", unlocked: tutorSessions >= 5 },
+    { title: "Biblioteca", desc: "5 materiais enviados", unlocked: materialsCount >= 5 },
+    { title: "Questionadora", desc: "50 questões respondidas", unlocked: totalAttempts >= 50 },
+    { title: "Memória de elefante", desc: "30 flashcards criados", unlocked: flash.total >= 30 },
+    { title: "Meta batida", desc: "Cumprir a meta do dia", unlocked: overview.todayMinutes >= viewer.dailyGoalMinutes },
+  ];
+
+  return { accuracy, overall, totalAttempts, mistakes, achievements, tutorSessions };
 });

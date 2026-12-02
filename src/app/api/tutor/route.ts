@@ -13,6 +13,9 @@ import { OPENING_REQUEST, TUTOR_MODE_IDS, buildSystemPrompt, parseTutorReply, sa
 import { LIMIT_MESSAGE, consumeAi } from "@/lib/ai/usage";
 import { demoReply } from "@/lib/ai/demo";
 
+// Tempo máximo de resposta (segundos) na Vercel
+export const maxDuration = 60;
+
 export async function POST(request: NextRequest) {
   let body: Record<string, unknown>;
   try {
@@ -24,6 +27,7 @@ export async function POST(request: NextRequest) {
   const history = sanitizeHistory(body.history);
   const materialId = typeof body.materialId === "string" && /^[0-9a-f-]{36}$/i.test(body.materialId) ? body.materialId : null;
   const discipline = typeof body.discipline === "string" ? body.discipline.slice(0, 60) : null;
+  const focus = typeof body.focus === "string" ? body.focus.replace(/[<>{}]/g, "").trim().slice(0, 120) || null : null;
   const lastUser = [...history].reverse().find((t) => t.role === "user")?.content ?? "";
 
   // Modo demonstração (sem Supabase ou sem chave de IA): respostas de exemplo
@@ -77,7 +81,8 @@ export async function POST(request: NextRequest) {
     studentName: (profile?.full_name || "estudante").split(" ")[0],
     scopeLabel,
     chunks,
-    mistakes: (mistakes ?? []).map((m) => m.topic),
+    mistakes: mode === "entrevista" ? [] : (mistakes ?? []).map((m) => m.topic),
+    focus,
   });
 
   try {

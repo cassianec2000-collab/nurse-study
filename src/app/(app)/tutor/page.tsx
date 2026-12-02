@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { TutorClient } from "./tutor-client";
 import { getTutorData, getViewer } from "@/lib/data";
-import { DISCIPLINES } from "@/lib/sample-data";
+import { DISCIPLINES, TUTOR_MODES } from "@/lib/sample-data";
 import { isTtsConfigured } from "@/lib/ai/tts";
 
 export const metadata: Metadata = { title: "Tutor de Voz" };
@@ -14,6 +14,8 @@ export default async function TutorPage({ searchParams }: PageProps<"/tutor">) {
 
   // Vindo de um material ("Estudar só este") ou de uma disciplina ("Misturar")
   const materialId = first(params.material);
+  const modo = first(params.modo);
+  const tema = first(params.tema)?.slice(0, 120) ?? null;
   const discipline = DISCIPLINES.find((d) => d.slug === first(params.disciplina))?.name;
   const initialScope = data.materials.some((m) => m.id === materialId)
     ? { type: "material" as const, value: materialId! }
@@ -28,6 +30,8 @@ export default async function TutorPage({ searchParams }: PageProps<"/tutor">) {
       mistakes={data.mistakes}
       initialScope={initialScope}
       naturalVoice={isTtsConfigured()}
+      initialMode={TUTOR_MODES.some((m) => m.id === modo) ? modo! : "simulado"}
+      focus={tema}
     />
   );
 }

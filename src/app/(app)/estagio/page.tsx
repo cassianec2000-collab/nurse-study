@@ -21,24 +21,27 @@ import {
   Stethoscope,
   Flower2,
 } from "lucide-react";
-import { Card, IconBadge, PageHeader, Pill, PreviewPill, SectionTitle, btn } from "@/components/ui";
+import Link from "next/link";
+import { Card, IconBadge, PageHeader, Pill, SectionTitle, btn } from "@/components/ui";
+import { DiarySummary } from "@/components/diary-summary";
+import { PROCEDURES, SECTORS } from "@/lib/content/estagio";
 import { DiaryForm } from "@/components/diary-form";
 import { getDiaryEntries } from "@/lib/data";
 import { Checklist, DoseCalculator, DripCalculator } from "@/components/study-widgets";
 
 export const metadata: Metadata = { title: "Estágio" };
 
-const SECTORS = [
-  { icon: Building2, t: "UBS", tone: "teal" },
-  { icon: Hospital, t: "Clínica médica", tone: "primary" },
-  { icon: Scissors, t: "Clínica cirúrgica", tone: "amber" },
-  { icon: Ambulance, t: "Pronto-socorro", tone: "pink" },
-  { icon: Activity, t: "UTI", tone: "primary" },
-  { icon: Flower2, t: "Maternidade", tone: "pink" },
-  { icon: Baby, t: "Pediatria", tone: "teal" },
-  { icon: Brain, t: "Saúde mental", tone: "amber" },
-  { icon: Stethoscope, t: "Centro cirúrgico", tone: "primary" },
-] as const;
+const SECTOR_ICONS = {
+  ubs: { icon: Building2, tone: "teal" },
+  "clinica-medica": { icon: Hospital, tone: "primary" },
+  "clinica-cirurgica": { icon: Scissors, tone: "amber" },
+  "pronto-socorro": { icon: Ambulance, tone: "pink" },
+  uti: { icon: Activity, tone: "primary" },
+  maternidade: { icon: Flower2, tone: "pink" },
+  pediatria: { icon: Baby, tone: "teal" },
+  "saude-mental": { icon: Brain, tone: "amber" },
+  "centro-cirurgico": { icon: Stethoscope, tone: "primary" },
+} as const;
 
 const FIRST_DAY = [
   "Jaleco limpo, crachá e sapato fechado",
@@ -51,12 +54,6 @@ const FIRST_DAY = [
 
 const NINE_RIGHTS = ["Paciente", "Medicamento", "Via", "Hora", "Dose", "Registro", "Orientação", "Forma", "Resposta"];
 
-const PROCEDURES = [
-  { t: "Sondagem vesical de demora", steps: 14 },
-  { t: "Punção venosa periférica", steps: 12 },
-  { t: "Curativo de ferida operatória", steps: 10 },
-  { t: "Administração IM (glúteo / vasto lateral)", steps: 11 },
-];
 
 const SBAR = [
   { k: "S", t: "Situação", ex: "Sr. J., 68 anos, leito 4, 2º DPO de colecistectomia, refere dor 7/10." },
@@ -96,28 +93,34 @@ export default async function EstagioPage() {
 
       <SectionTitle>Guia por setor</SectionTitle>
       <ul className="grid grid-cols-3 gap-3 sm:grid-cols-3 lg:grid-cols-9">
-        {SECTORS.map((s) => (
-          <li key={s.t}>
-            <button type="button" className="flex h-full w-full flex-col items-center gap-2 rounded-3xl border border-line bg-surface p-3 text-center shadow-soft transition hover:-translate-y-0.5">
-              <IconBadge icon={s.icon} tone={s.tone} />
-              <span className="text-sm font-semibold leading-tight">{s.t}</span>
-            </button>
-          </li>
-        ))}
+        {SECTORS.map((s) => {
+          const look = SECTOR_ICONS[s.slug as keyof typeof SECTOR_ICONS];
+          return (
+            <li key={s.slug}>
+              <Link href={`/estagio/setor/${s.slug}`} className="flex h-full w-full flex-col items-center gap-2 rounded-3xl border border-line bg-surface p-3 text-center shadow-soft transition hover:-translate-y-0.5 hover:border-primary/40">
+                <IconBadge icon={look.icon} tone={look.tone} />
+                <span className="text-sm font-semibold leading-tight">{s.name}</span>
+              </Link>
+            </li>
+          );
+        })}
       </ul>
 
       <SectionTitle>Procedimentos passo a passo</SectionTitle>
       <ul className="grid gap-3 sm:grid-cols-2">
         {PROCEDURES.map((p) => (
-          <li key={p.t}>
+          <li key={p.slug}>
             <Card as="div" className="flex items-center gap-3 p-4">
-              <div className="flex-1">
-                <p className="font-semibold">{p.t}</p>
-                <p className="text-sm text-muted">{p.steps} etapas · técnica asséptica</p>
-              </div>
-              <button type="button" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-primary-soft px-3 text-sm font-semibold text-primary-text">
+              <Link href={`/estagio/procedimento/${p.slug}`} className="flex-1 hover:underline">
+                <p className="font-semibold">{p.name}</p>
+                <p className="text-sm text-muted">{p.passos.length} etapas · ver passo a passo</p>
+              </Link>
+              <Link
+                href={`/tutor?modo=simulado&tema=${encodeURIComponent(`passo a passo do procedimento: ${p.name}`)}`}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-primary-soft px-3 text-sm font-semibold text-primary-text"
+              >
                 <Mic size={16} aria-hidden /> Treinar
-              </button>
+              </Link>
             </Card>
           </li>
         ))}
@@ -142,28 +145,26 @@ export default async function EstagioPage() {
             </li>
           ))}
         </ol>
-        <button type="button" className={btn.primary + " mt-4 w-full sm:w-auto"}>
+        <Link href="/tutor?modo=plantao" className={btn.primary + " mt-4 w-full sm:w-auto"}>
           <Mic size={18} aria-hidden /> Treinar uma passagem por voz
-        </button>
+        </Link>
       </Card>
 
       <div className="mt-5 grid gap-4 lg:grid-cols-3">
-        <Card>
-          <IconBadge icon={Siren} tone="pink" />
-          <h3 className="mt-3 font-semibold">Simulador de emergências</h3>
-          <p className="text-sm text-muted">PCR, choque, hipoglicemia, crise convulsiva. Decida a próxima ação contra o relógio.</p>
-          <Pill tone="pink" className="mt-3">Caso fictício</Pill>
-        </Card>
-        <Card>
-          <IconBadge icon={NotebookPen} tone="primary" />
-          <h3 className="mt-3 font-semibold">SAE e evolução</h3>
-          <p className="text-sm text-muted">Monte diagnósticos, intervenções e uma evolução de enfermagem modelo, com o tutor corrigindo.</p>
-        </Card>
-        <Card>
-          <IconBadge icon={HeartHandshake} tone="teal" />
-          <h3 className="mt-3 font-semibold">Postura e comunicação</h3>
-          <p className="text-sm text-muted">Como se apresentar, falar com a família, pedir ajuda e receber feedback da preceptora.</p>
-        </Card>
+        {[
+          { icon: Siren, tone: "pink", t: "Simulador de emergências", d: "PCR, choque, hipoglicemia, crise convulsiva. Decida a próxima ação a cada nova informação.", href: "/tutor?modo=caso&tema=" + encodeURIComponent("simulação de emergência (PCR, choque, hipoglicemia ou convulsão), decidindo a próxima ação a cada passo") },
+          { icon: NotebookPen, tone: "primary", t: "SAE e evolução", d: "Monte diagnósticos, intervenções e uma evolução de enfermagem modelo, com o tutor corrigindo.", href: "/tutor?modo=caso&tema=" + encodeURIComponent("SAE: histórico, diagnósticos de enfermagem, intervenções e escrita da evolução de enfermagem") },
+          { icon: HeartHandshake, tone: "teal", t: "Postura e comunicação", d: "Como se apresentar, falar com a família, pedir ajuda e receber feedback da preceptora.", href: "/tutor?modo=explique&tema=" + encodeURIComponent("postura profissional e comunicação no estágio de Enfermagem") },
+        ].map((c) => (
+          <Link key={c.t} href={c.href} className="block rounded-3xl border border-line bg-surface p-5 shadow-soft transition hover:-translate-y-0.5 hover:border-primary/40">
+            <IconBadge icon={c.icon} tone={c.tone as "pink"} />
+            <h3 className="mt-3 font-semibold">{c.t}</h3>
+            <p className="text-sm text-muted">{c.d}</p>
+            <Pill tone="primary" className="mt-3">
+              <Mic size={13} aria-hidden /> Com o tutor
+            </Pill>
+          </Link>
+        ))}
       </div>
 
       <SectionTitle>
@@ -176,9 +177,9 @@ export default async function EstagioPage() {
           <DiaryForm />
         </Card>
         <Card>
-          <div className="mb-3 flex items-center justify-between gap-2">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-semibold">Registros recentes</h3>
-            <PreviewPill when="resumo semanal na Etapa 5" />
+            <DiarySummary />
           </div>
           {entries.length === 0 ? (
             <p className="text-sm text-muted">Seu primeiro registro vai aparecer aqui. 📓</p>

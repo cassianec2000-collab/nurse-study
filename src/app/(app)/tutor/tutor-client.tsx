@@ -60,14 +60,19 @@ export function TutorClient({
   mistakes: initialMistakes,
   initialScope,
   naturalVoice,
+  initialMode,
+  focus: initialFocus,
 }: {
   naturalVoice: boolean;
+  initialMode: string;
+  focus: string | null;
   studentInitial: string;
   materials: { id: string; title: string; discipline: string }[];
   mistakes: Mistake[];
   initialScope: Scope;
 }) {
-  const [mode, setMode] = useState<string>("simulado");
+  const [mode, setMode] = useState<string>(initialMode);
+  const [focus, setFocus] = useState<string | null>(initialFocus);
   const [scope, setScope] = useState<Scope>(initialScope);
   const [status, setStatus] = useState<Status>("parado");
   const [muted, setMuted] = useState(false);
@@ -122,6 +127,7 @@ export function TutorClient({
           history: history.map((m) => ({ role: m.from === "tutor" ? "assistant" : "user", content: m.text })),
           materialId: scope.type === "material" ? scope.value : undefined,
           discipline: scope.type === "disciplina" ? scope.value : undefined,
+          focus: focus ?? undefined,
         }),
       });
       const data = await res.json().catch(() => ({ error: "Sua sessão expirou. Entre de novo." }));
@@ -285,6 +291,22 @@ export function TutorClient({
         ))}
       </div>
       <p className="mt-2 text-sm text-muted">{currentMode.hint}</p>
+      {focus && (
+        <p className="mt-2 inline-flex items-center gap-2 rounded-full bg-primary-soft px-3 py-1 text-sm font-semibold text-primary-text">
+          Tema: {focus}
+          <button
+            type="button"
+            onClick={() => {
+              setFocus(null);
+              resetConversation();
+            }}
+            className="rounded-full px-1 hover:bg-surface"
+            aria-label="Tirar o tema"
+          >
+            ×
+          </button>
+        </p>
+      )}
 
       <div className="mt-5 grid gap-5 lg:grid-cols-[1fr_320px]">
         {/* Conversa */}

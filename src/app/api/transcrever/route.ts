@@ -11,6 +11,9 @@ import { consumeAi } from "@/lib/ai/usage";
 
 const MAX_BYTES = 4 * 1024 * 1024; // limite seguro da Vercel
 
+// Tempo máximo de resposta (segundos) na Vercel
+export const maxDuration = 60;
+
 export async function POST(request: NextRequest) {
   if (!isSupabaseConfigured() || !isAiConfigured()) {
     return NextResponse.json({ text: "Por que a gentamicina precisa de atenção com os rins?", demo: true });
