@@ -58,14 +58,33 @@ describe("Gemini", () => {
     expect(cfg.serverSpeechToText()).toBe(false);
     const fetchMock = vi
       .fn()
+      .mockResolvedValueOnce(reply(200, { data: [{ id: "models/gemini-9.9-flash" }] })) // lista de modelos
       .mockResolvedValueOnce(reply(404, {}))
       .mockResolvedValueOnce(reply(200, { choices: [{ message: { content: "ok" } }] }));
     vi.stubGlobal("fetch", fetchMock);
     expect(await mod.chatCompletion("r", [])).toBe("ok");
-    expect(fetchMock.mock.calls[0][0]).toBe("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions");
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body).model).toBe("gemini-flash-latest");
-    expect(JSON.parse(fetchMock.mock.calls[1][1].body).model).toBe("gemini-2.5-flash");
+    expect(fetchMock.mock.calls[0][0]).toBe("https://generativelanguage.googleapis.com/v1beta/openai/models");
+    expect(fetchMock.mock.calls[1][0]).toBe("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions");
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body).model).toBe("gemini-flash-latest");
+    expect(JSON.parse(fetchMock.mock.calls[2][1].body).model).toBe("gemini-9.9-flash");
     process.env.AI_API_KEY = "gsk_chave-de-teste-123";
+  });
+});
+
+describe("escolha automática do modelo do Gemini", () => {
+  it("ordena do Flash mais novo para o mais antigo, estáveis antes de preview e lite por último", async () => {
+    const { rankGeminiModels } = await import("./client");
+    expect(
+      rankGeminiModels([
+        "models/gemini-2.0-flash",
+        "models/gemini-3.8-flash",
+        "models/gemini-3.8-flash-preview-09",
+        "models/gemini-3.8-flash-lite",
+        "models/gemini-3.8-flash-image",
+        "models/gemini-2.5-pro",
+        "models/text-embedding-004",
+      ]),
+    ).toEqual(["gemini-3.8-flash", "gemini-3.8-flash-preview-09", "gemini-3.8-flash-lite", "gemini-2.0-flash"]);
   });
 });
 
@@ -76,10 +95,10 @@ describe("formato novo de chave do Google", () => {
     const cfg = await import("./config");
     expect(cfg.AI.provider).toBe("gemini");
     const mod = await import("./client");
-    const fetchMock = vi.fn().mockResolvedValue(reply(200, { choices: [{ message: { content: "ok" } }] }));
+    const fetchMock = vi.fn().mockImplementation(async () => reply(200, { choices: [{ message: { content: "ok" } }] }));
     vi.stubGlobal("fetch", fetchMock);
     await mod.chatCompletion("r", []);
-    expect(fetchMock.mock.calls[0][1].headers["x-goog-api-key"]).toBe("AQ.Ab8_formato_novo-de-teste");
+    expect(fetchMock.mock.calls.at(-1)![1].headers["x-goog-api-key"]).toBe("AQ.Ab8_formato_novo-de-teste");
     process.env.AI_API_KEY = "gsk_chave-de-teste-123";
   });
   it("chave gsk_ continua sendo Groq", async () => {

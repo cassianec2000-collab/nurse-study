@@ -45,8 +45,9 @@ export async function chatCompletion(
 
   let lastStatus = 500;
   let lastDetail = "";
-  // Tenta cada modelo da lista (se o Google aposentar um, usa o próximo)
-  for (const model of AI.models) {
+  // Tenta cada modelo da lista (se o Google aposentar ou congestionar um, usa o próximo)
+  const models = isGemini && !process.env.AI_MODEL ? await geminiModels() : AI.models;
+  for (const model of models) {
     const body: Record<string, unknown> = {
       model,
       temperature: opts.temperature ?? 0.6,
@@ -113,4 +114,43 @@ export async function transcribe(audio: Blob, fileName: string): Promise<string>
   if (!res.ok) throw new AiError(friendly(res.status, await errorDetail(res)), res.status);
   const data = (await res.json()) as { text?: string };
   return (data.text ?? "").trim();
+}
+
+/* ---------------- Escolha automática do modelo do Gemini ---------------- */
+
+let cachedModels: { list: string[]; at: number } | null = null;
+
+/**
+ * Ordena os modelos "Flash" do Gemini do mais novo para o mais antigo.
+ * Versões estáveis vêm antes das "preview"; os "lite" ficam por último (reserva).
+ */
+export function rankGeminiModels(ids: string[]): string[] {
+  const version = (id: string) => Number(id.match(/gemini-(\d+(?:\.\d+)?)/)?.[1] ?? 0);
+  const usable = ids
+    .map((id) => id.replace(/^models\//, ""))
+    .filter((id) => /^gemini-[\d.]+-flash/.test(id) && !/image|tts|audio|live|thinking|embedding|exp/.test(id));
+  const score = (id: string) => version(id) * 100 - (id.includes("preview") ? 10 : 0) - (id.includes("lite") ? 50 : 0);
+  return [...new Set(usable)].sort((a, b) => score(b) - score(a));
+}
+
+/** Pergunta ao Google quais modelos existem hoje (guarda a resposta por 1 hora) */
+async function geminiModels(): Promise<string[]> {
+  if (cachedModels && Date.now() - cachedModels.at < 3_600_000) return cachedModels.list;
+  let discovered: string[] = [];
+  try {
+    const res = await fetch(`${AI.baseUrl}/models`, {
+      headers: { Authorization: `Bearer ${AI.apiKey}`, "x-goog-api-key": AI.apiKey },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (res.ok) {
+      const data = (await res.json()) as { data?: { id?: string }[] };
+      discovered = rankGeminiModels((data.data ?? []).map((m) => m.id ?? ""));
+    }
+  } catch {
+    // sem a lista, usamos os nomes padrão
+  }
+  // "flash-latest" primeiro (aponta para o Flash atual), depois os descobertos, depois os padrão
+  const list = [...new Set(["gemini-flash-latest", ...discovered.slice(0, 4), ...AI.models, "gemini-flash-lite-latest"])];
+  cachedModels = { list, at: Date.now() };
+  return list;
 }

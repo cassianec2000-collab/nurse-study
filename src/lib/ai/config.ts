@@ -33,7 +33,7 @@ const DEFAULTS = {
   gemini: {
     baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
     // "latest" acompanha sempre o modelo Flash mais novo; os outros são reservas
-    models: ["gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash"],
+    models: ["gemini-flash-latest", "gemini-2.5-flash"],
   },
   groq: { baseUrl: "https://api.groq.com/openai/v1", models: ["llama-3.3-70b-versatile"] },
   outro: { baseUrl: "", models: [] as string[] },
