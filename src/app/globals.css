@@ -1,26 +1,168 @@
 @import "tailwindcss";
 
+/*
+  NURSE STUDY — identidade visual
+  ---------------------------------
+  Todas as cores do app moram aqui, como "tokens".
+  Para mudar uma cor no app inteiro, mude só neste arquivo.
+  O modo claro fica em :root e o modo escuro em [data-theme="dark"].
+*/
+
+/* Faz a classe "dark:" do Tailwind seguir o atributo data-theme="dark" no <html> */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Fundos */
+  --bg: #faf7ff;            /* lavanda quase branco */
+  --surface: #ffffff;       /* cartões */
+  --surface-2: #f3eefc;     /* áreas de destaque suave */
+  --border: #e6dff5;
+
+  /* Texto */
+  --text: #2a2140;
+  --muted: #6b6380;
+
+  /* Marca */
+  --primary: #6e51c4;       /* roxo suave (botões) */
+  --primary-soft: #e9e1fb;  /* lavanda */
+  --primary-text: #5b3fb0;
+  --on-primary: #ffffff;
+
+  /* Detalhes */
+  --pink: #f9dce8;
+  --pink-strong: #c2457a;
+  --teal: #d5f3ee;
+  --teal-strong: #1f7f72;
+  --amber: #fdf0d5;
+  --amber-strong: #9a6200;
+
+  --shadow: 0 1px 2px rgb(76 50 150 / 0.06), 0 8px 24px -8px rgb(76 50 150 / 0.18);
 }
 
+[data-theme="dark"] {
+  /* Modo escuro em roxo profundo */
+  --bg: #150f27;
+  --surface: #201838;
+  --surface-2: #2a2148;
+  --border: #382d5e;
+
+  --text: #f1ecff;
+  --muted: #b7add6;
+
+  --primary: #a58bf2;
+  --primary-soft: #33275c;
+  --primary-text: #c9b8ff;
+  --on-primary: #1a1230;
+
+  --pink: #4a2340;
+  --pink-strong: #f5a3c7;
+  --teal: #173f3d;
+  --teal-strong: #7fe0d0;
+  --amber: #3e2f14;
+  --amber-strong: #f5c86a;
+
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 10px 28px -10px rgb(0 0 0 / 0.6);
+}
+
+/* Disponibiliza os tokens como classes do Tailwind: bg-surface, text-muted etc. */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--border);
+  --color-ink: var(--text);
+  --color-muted: var(--muted);
+  --color-primary: var(--primary);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-text: var(--primary-text);
+  --color-on-primary: var(--on-primary);
+  --color-pink: var(--pink);
+  --color-pink-strong: var(--pink-strong);
+  --color-teal: var(--teal);
+  --color-teal-strong: var(--teal-strong);
+  --color-amber: var(--amber);
+  --color-amber-strong: var(--amber-strong);
+
+  --font-sans: var(--font-body);
+  --font-display: var(--font-title);
+
+  --shadow-soft: var(--shadow);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Foco visível para quem navega pelo teclado (acessibilidade) */
+:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: 12px;
+}
+
+/* ---------- Animações ---------- */
+
+/* Barras de áudio do microfone */
+@keyframes wave {
+  0%, 100% { transform: scaleY(0.35); }
+  50% { transform: scaleY(1); }
+}
+.wave-bar {
+  transform-origin: center;
+  animation: wave 1s ease-in-out infinite;
+}
+
+/* Anel pulsante em volta do microfone */
+@keyframes ripple {
+  0% { transform: scale(1); opacity: 0.55; }
+  100% { transform: scale(1.9); opacity: 0; }
+}
+.ripple {
+  animation: ripple 1.8s ease-out infinite;
+}
+
+/* Brilho de carregamento (skeleton) */
+@keyframes shimmer {
+  100% { transform: translateX(100%); }
+}
+.shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.45), transparent);
+  animation: shimmer 1.4s infinite;
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+.rise {
+  animation: rise 0.45s ease-out both;
+}
+
+/* Cartão que vira (flashcards) */
+.flip { perspective: 1000px; }
+.flip-inner { transition: transform 0.5s; transform-style: preserve-3d; }
+.flip-inner.is-flipped { transform: rotateY(180deg); }
+.flip-face { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.flip-back { transform: rotateY(180deg); }
+
+/* Respeita quem pediu menos movimento no celular */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
