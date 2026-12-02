@@ -170,3 +170,93 @@ export async function startRecording(onAutoStop: () => void) {
 
   return { stop, cancel, level };
 }
+
+/* ------------- Ouvir pelo navegador (quando a IA não transcreve áudio) ------------- */
+
+type Recognition = {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  start: () => void;
+  stop: () => void;
+  abort: () => void;
+  onresult: ((e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null;
+  onerror: ((e: { error: string }) => void) | null;
+  onend: (() => void) | null;
+};
+
+function getRecognitionClass(): (new () => Recognition) | null {
+  if (typeof window === "undefined") return null;
+  const w = window as unknown as { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition };
+  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
+}
+
+export function canBrowserListen(): boolean {
+  return getRecognitionClass() !== null;
+}
+
+/**
+ * Começa a ouvir com o reconhecimento de voz do navegador (pt-BR).
+ * onText recebe o texto parcial enquanto a pessoa fala. stop() devolve o texto final.
+ */
+export function startBrowserListening(onText: (text: string) => void, onError: (message: string) => void, onAutoStop: () => void) {
+  const Rec = getRecognitionClass()!;
+  const rec = new Rec();
+  rec.lang = "pt-BR";
+  rec.continuous = true;
+  rec.interimResults = true;
+  let finalText = "";
+  let interim = "";
+  let stopping = false;
+  let resolveStop: ((t: string) => void) | null = null;
+
+  rec.onresult = (e) => {
+    interim = "";
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const r = e.results[i];
+      if (r.isFinal) finalText += r[0].transcript + " ";
+      else interim += r[0].transcript;
+    }
+    onText((finalText + interim).trim());
+  };
+  rec.onerror = (e) => {
+    if (e.error === "no-speech" || e.error === "aborted") return;
+    stopping = true;
+    if (e.error === "not-allowed" || e.error === "service-not-allowed") onError("Permita o uso do microfone nas configurações do navegador, ou responda por texto.");
+    else if (e.error === "network") onError("O reconhecimento de voz precisa de internet. Confira sua conexão.");
+    else onError("Não consegui ouvir agora. Tente de novo ou responda por texto.");
+  };
+  rec.onend = () => {
+    // Alguns celulares param sozinhos depois de uma pausa: continuamos ouvindo
+    if (!stopping) {
+      try {
+        rec.start();
+        return;
+      } catch {}
+    }
+    resolveStop?.((finalText + interim).trim());
+  };
+  rec.start();
+  const timer = setTimeout(onAutoStop, MAX_RECORD_SECONDS * 1000);
+
+  return {
+    stop: () =>
+      new Promise<string>((resolve) => {
+        clearTimeout(timer);
+        stopping = true;
+        resolveStop = resolve;
+        try {
+          rec.stop();
+        } catch {
+          resolve((finalText + interim).trim());
+        }
+      }),
+    cancel: () => {
+      clearTimeout(timer);
+      stopping = true;
+      try {
+        rec.abort();
+      } catch {}
+    },
+  };
+}

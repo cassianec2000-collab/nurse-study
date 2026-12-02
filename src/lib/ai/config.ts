@@ -1,20 +1,50 @@
 /**
  * CONFIGURAÇÃO DA IA (lida só no servidor; a chave nunca vai para o navegador)
  *
- * A IA é "trocável": qualquer serviço compatível com o formato da OpenAI funciona.
- * Padrão: Groq (gratuito). Para trocar, mude estas variáveis na Vercel:
- *   AI_API_KEY      → chave secreta do serviço (obrigatória)
- *   AI_BASE_URL     → endereço do serviço (padrão: Groq)
- *   AI_MODEL        → modelo de conversa
- *   AI_STT_MODEL    → modelo que transforma voz em texto (Whisper)
+ * A IA é "trocável". O app reconhece o serviço pela chave:
+ *   - chave que começa com "AIza"  → Google Gemini (plano gratuito do Google AI Studio)
+ *   - chave que começa com "gsk_"  → Groq
+ * Variáveis na Vercel:
+ *   AI_API_KEY      → chave secreta (obrigatória)
+ *   AI_BASE_URL     → endereço do serviço (opcional; definido pela chave)
+ *   AI_MODEL        → modelo de conversa (opcional)
+ *   AI_STT_MODEL    → modelo de voz → texto (só Groq; com Gemini o navegador faz isso)
  *   AI_DAILY_MESSAGES / AI_DAILY_AUDIO_SECONDS → limites por estudante por dia
  */
 import "server-only";
 
+const apiKey = process.env.AI_API_KEY ?? "";
+
+export type AiProvider = "gemini" | "groq" | "outro";
+
+function detectProvider(): AiProvider {
+  const base = process.env.AI_BASE_URL ?? "";
+  if (base.includes("generativelanguage.googleapis.com") || (!base && apiKey.startsWith("AIza"))) return "gemini";
+  if (base.includes("groq.com") || !base) return "groq";
+  return "outro";
+}
+
+const provider = detectProvider();
+
+const DEFAULTS = {
+  gemini: {
+    baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+    // "latest" acompanha sempre o modelo Flash mais novo; os outros são reservas
+    models: ["gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash"],
+  },
+  groq: { baseUrl: "https://api.groq.com/openai/v1", models: ["llama-3.3-70b-versatile"] },
+  outro: { baseUrl: "", models: [] as string[] },
+} as const;
+
 export const AI = {
-  apiKey: process.env.AI_API_KEY ?? "",
-  baseUrl: (process.env.AI_BASE_URL ?? "https://api.groq.com/openai/v1").replace(/\/$/, ""),
-  model: process.env.AI_MODEL ?? "llama-3.3-70b-versatile",
+  provider,
+  apiKey,
+  baseUrl: (process.env.AI_BASE_URL ?? DEFAULTS[provider].baseUrl).replace(/\/$/, ""),
+  /** Modelos em ordem de preferência (se um não existir, tenta o próximo) */
+  models: process.env.AI_MODEL ? [process.env.AI_MODEL] : [...DEFAULTS[provider].models],
+  get model() {
+    return this.models[0] ?? "";
+  },
   sttModel: process.env.AI_STT_MODEL ?? "whisper-large-v3-turbo",
   dailyMessages: Number(process.env.AI_DAILY_MESSAGES ?? 60),
   dailyAudioSeconds: Number(process.env.AI_DAILY_AUDIO_SECONDS ?? 1200),
@@ -22,4 +52,14 @@ export const AI = {
 
 export function isAiConfigured(): boolean {
   return AI.apiKey.length > 10;
+}
+
+/** Voz → texto pelo servidor (Whisper) só existe no Groq; com outras IAs o navegador transcreve. */
+export function serverSpeechToText(): boolean {
+  return isAiConfigured() && AI.provider === "groq";
+}
+
+/** Nome do serviço de IA, para a Política de Privacidade */
+export function aiProviderName(): string {
+  return AI.provider === "gemini" ? "Google Gemini" : AI.provider === "groq" ? "Groq" : "um serviço de IA";
 }

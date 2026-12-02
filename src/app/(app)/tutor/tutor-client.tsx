@@ -11,7 +11,7 @@ import { Card, Disclaimer, ErrorNote, Pill, btn, cx } from "@/components/ui";
 import { LogoMark } from "@/components/logo";
 import { TUTOR_MODES } from "@/lib/sample-data";
 import { logStudy, resolveMistake } from "@/lib/actions";
-import { canRecord, canSpeak, speak, startRecording, stopSpeaking, unlockAudio, MAX_RECORD_SECONDS } from "@/lib/voice";
+import { canBrowserListen, canRecord, canSpeak, speak, startBrowserListening, startRecording, stopSpeaking, unlockAudio, MAX_RECORD_SECONDS } from "@/lib/voice";
 import type { Mistake } from "@/lib/data";
 
 type Status = "parado" | "ouvindo" | "transcrevendo" | "pensando" | "falando";
@@ -62,7 +62,10 @@ export function TutorClient({
   naturalVoice,
   initialMode,
   focus: initialFocus,
+  browserStt,
 }: {
+  /** true quando a IA não transcreve áudio (ex.: Gemini): o navegador ouve e transcreve */
+  browserStt: boolean;
   naturalVoice: boolean;
   initialMode: string;
   focus: string | null;
@@ -86,6 +89,8 @@ export function TutorClient({
   const [, startTransition] = useTransition();
 
   const recorder = useRef<Awaited<ReturnType<typeof startRecording>> | null>(null);
+  const listener = useRef<ReturnType<typeof startBrowserListening> | null>(null);
+  const [liveText, setLiveText] = useState("");
   const sessionStart = useRef<number | null>(null);
   const controls = useRef<HTMLDivElement>(null);
   const mutedRef = useRef(muted);
@@ -110,6 +115,7 @@ export function TutorClient({
     () => () => {
       stopSpeaking();
       recorder.current?.cancel();
+      listener.current?.cancel();
     },
     [],
   );
@@ -171,6 +177,49 @@ export function TutorClient({
       setStatus("parado");
       return;
     }
+
+    // ---- Modo "navegador ouve" (Gemini) ----
+    if (browserStt) {
+      if (status === "ouvindo") {
+        const l = listener.current;
+        listener.current = null;
+        if (!l) return;
+        const text = await l.stop();
+        setLiveText("");
+        if (!text) {
+          setStatus("parado");
+          setError("Não ouvi nada. Toque no microfone, fale sua resposta e toque de novo para enviar.");
+          return;
+        }
+        sendStudent(text);
+        return;
+      }
+      if (status !== "parado") return;
+      if (!canBrowserListen()) {
+        setError("Este navegador não reconhece voz. Use o Chrome (Android) ou o Safari (iPhone), ou responda por texto.");
+        setTyping(true);
+        return;
+      }
+      stopSpeaking();
+      setLiveText("");
+      try {
+        listener.current = startBrowserListening(
+          setLiveText,
+          (msg) => {
+            listener.current?.cancel();
+            listener.current = null;
+            setStatus("parado");
+            setError(msg);
+          },
+          () => onMicRef.current(),
+        );
+        setStatus("ouvindo");
+      } catch {
+        setError("Não consegui usar o microfone. Responda por texto pelo ícone do teclado.");
+      }
+      return;
+    }
+
     if (status === "ouvindo") {
       const rec = recorder.current;
       recorder.current = null;
@@ -225,6 +274,9 @@ export function TutorClient({
   });
 
   function resetConversation() {
+    listener.current?.cancel();
+    listener.current = null;
+    setLiveText("");
     stopSpeaking();
     recorder.current?.cancel();
     recorder.current = null;
@@ -413,7 +465,12 @@ export function TutorClient({
               </form>
             ) : (
               <div className="flex flex-col items-center gap-3">
-                <LiveWave status={status} level={level} />
+                <LiveWave status={browserStt && status === "ouvindo" ? "falando" : status} level={level} />
+                {browserStt && status === "ouvindo" && (
+                  <p className="min-h-6 max-w-md text-center text-sm italic text-ink/80" aria-live="polite">
+                    {liveText || "Pode falar…"}
+                  </p>
+                )}
                 <div className="flex items-center gap-6">
                   <span className="w-12" />
                   <button

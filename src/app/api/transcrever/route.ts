@@ -5,7 +5,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { isAiConfigured } from "@/lib/ai/config";
+import { isAiConfigured, serverSpeechToText } from "@/lib/ai/config";
 import { AiError, transcribe } from "@/lib/ai/client";
 import { consumeAi } from "@/lib/ai/usage";
 
@@ -17,6 +17,9 @@ export const maxDuration = 60;
 export async function POST(request: NextRequest) {
   if (!isSupabaseConfigured() || !isAiConfigured()) {
     return NextResponse.json({ text: "Por que a gentamicina precisa de atenção com os rins?", demo: true });
+  }
+  if (!serverSpeechToText()) {
+    return NextResponse.json({ error: "Nesta configuração, a voz é reconhecida pelo navegador. Atualize a página." }, { status: 400 });
   }
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();

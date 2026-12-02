@@ -28,13 +28,7 @@ export async function chatCompletion(
   history: ChatTurn[],
   opts: { maxTokens?: number; temperature?: number } = {},
 ): Promise<string> {
-  const body = {
-    model: AI.model,
-    temperature: opts.temperature ?? 0.6,
-    max_tokens: opts.maxTokens ?? 400,
-    response_format: { type: "json_object" },
-    messages: [{ role: "system", content: system }, ...history],
-  };
+  const isGemini = AI.provider === "gemini";
   const call = (b: object) =>
     fetch(`${AI.baseUrl}/chat/completions`, {
       method: "POST",
@@ -43,16 +37,37 @@ export async function chatCompletion(
       signal: AbortSignal.timeout(55_000),
     });
 
-  let res = await call(body);
-  // Alguns modelos não aceitam o "modo JSON": tenta de novo sem ele
-  if (res.status === 400) {
-    const { response_format: _ignored, ...rest } = body;
-    void _ignored;
-    res = await call(rest);
+  let lastStatus = 500;
+  // Tenta cada modelo da lista (se o Google aposentar um, usa o próximo)
+  for (const model of AI.models) {
+    const body: Record<string, unknown> = {
+      model,
+      temperature: opts.temperature ?? 0.6,
+      // O Gemini "pensa" antes de responder; damos mais espaço para não cortar a resposta
+      max_tokens: (opts.maxTokens ?? 400) * (isGemini ? 4 : 1),
+      response_format: { type: "json_object" },
+      messages: [{ role: "system", content: system }, ...history],
+    };
+    if (isGemini) body.reasoning_effort = "none"; // respostas rápidas, sem "pensar" demais
+
+    let res = await call(body);
+    // Se o modelo recusar algum ajuste opcional, tenta de novo sem ele
+    if (res.status === 400 && "reasoning_effort" in body) {
+      delete body.reasoning_effort;
+      res = await call(body);
+    }
+    if (res.status === 400) {
+      delete body.response_format;
+      res = await call(body);
+    }
+    if (res.ok) {
+      const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+      return data.choices?.[0]?.message?.content ?? "";
+    }
+    lastStatus = res.status;
+    if (res.status !== 404 && res.status !== 400) break; // só troca de modelo se ele não existir
   }
-  if (!res.ok) throw new AiError(friendly(res.status), res.status);
-  const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-  return data.choices?.[0]?.message?.content ?? "";
+  throw new AiError(friendly(lastStatus), lastStatus);
 }
 
 /** Voz → texto (Whisper). Recebe o áudio gravado no celular. */

@@ -47,3 +47,24 @@ describe("transcribe", () => {
     expect(form.get("model")).toBe("whisper-large-v3-turbo");
   });
 });
+
+describe("Gemini", () => {
+  it("reconhece a chave do Google e tenta o modelo reserva se o primeiro não existir", async () => {
+    vi.resetModules();
+    process.env.AI_API_KEY = "AIzaChaveDeTeste123456";
+    const mod = await import("./client");
+    const cfg = await import("./config");
+    expect(cfg.AI.provider).toBe("gemini");
+    expect(cfg.serverSpeechToText()).toBe(false);
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(reply(404, {}))
+      .mockResolvedValueOnce(reply(200, { choices: [{ message: { content: "ok" } }] }));
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await mod.chatCompletion("r", [])).toBe("ok");
+    expect(fetchMock.mock.calls[0][0]).toBe("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions");
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).model).toBe("gemini-flash-latest");
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body).model).toBe("gemini-2.5-flash");
+    process.env.AI_API_KEY = "chave-de-teste-123";
+  });
+});

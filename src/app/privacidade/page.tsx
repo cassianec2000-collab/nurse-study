@@ -7,10 +7,11 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { Disclaimer } from "@/components/ui";
+import { AI, aiProviderName } from "@/lib/ai/config";
 
 export const metadata: Metadata = { title: "Privacidade e Termos" };
 
-const UPDATED = "dezembro de 2026";
+const UPDATED = "2 de dezembro de 2026";
 
 export default function PrivacidadePage() {
   const contact = process.env.NEXT_PUBLIC_CONTACT_EMAIL;
@@ -55,13 +56,25 @@ export default function PrivacidadePage() {
           medidas de segurança adequadas.
         </p>
 
-        <h2>4. Dados de pacientes: não use</h2>
+        <h2>4. Inteligência artificial</h2>
+        <p>
+          As conversas com o tutor, as questões, os resumos e os trechos dos materiais usados nelas são processados por{" "}
+          <strong>{aiProviderName()}</strong>.{" "}
+          {AI.provider === "gemini"
+            ? "No plano gratuito do Google, o conteúdo enviado pode ser lido e usado pelo Google para melhorar seus produtos. "
+            : ""}
+          Por isso, <strong>não envie dados pessoais seus ou de outras pessoas</strong> nas conversas e nos materiais. A voz que você fala ao tutor é
+          transformada em texto pelo serviço de IA ou pelo reconhecimento de voz do seu navegador ou celular, e a voz natural do tutor é gerada pelo
+          Google Cloud.
+        </p>
+
+        <h2>5. Dados de pacientes: não use</h2>
         <p>
           Nunca escreva nomes, prontuários, fotos ou qualquer dado que identifique pacientes reais, no diário, nos materiais ou nas
           conversas. Isso protege os pacientes e você, conforme o Código de Ética da Enfermagem.
         </p>
 
-        <h2>5. Seus direitos</h2>
+        <h2>6. Seus direitos</h2>
         <ul>
           <li>Ver e corrigir seus dados a qualquer momento, em Minha conta.</li>
           <li>Baixar uma cópia de tudo em “Baixar meus dados”.</li>
@@ -69,7 +82,7 @@ export default function PrivacidadePage() {
           <li>Tirar dúvidas{contact ? <> pelo e-mail <a className="font-semibold text-primary-text underline" href={`mailto:${contact}`}>{contact}</a></> : " com a administradora do app"}.</li>
         </ul>
 
-        <h2>6. Termos de uso</h2>
+        <h2>7. Termos de uso</h2>
         <ul>
           <li>O Nurse Study é uma ferramenta de estudo. Não substitui professores, preceptores, protocolos institucionais nem orientação profissional.</li>
           <li>Nunca use o app para decidir o cuidado de um paciente real.</li>

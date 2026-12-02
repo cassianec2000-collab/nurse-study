@@ -3,6 +3,7 @@ import { TutorClient } from "./tutor-client";
 import { getTutorData, getViewer } from "@/lib/data";
 import { DISCIPLINES, TUTOR_MODES } from "@/lib/sample-data";
 import { isTtsConfigured } from "@/lib/ai/tts";
+import { isAiConfigured, serverSpeechToText } from "@/lib/ai/config";
 
 export const metadata: Metadata = { title: "Tutor de Voz" };
 
@@ -32,6 +33,7 @@ export default async function TutorPage({ searchParams }: PageProps<"/tutor">) {
       naturalVoice={isTtsConfigured()}
       initialMode={TUTOR_MODES.some((m) => m.id === modo) ? modo! : "simulado"}
       focus={tema}
+      browserStt={isAiConfigured() && !serverSpeechToText()}
     />
   );
 }

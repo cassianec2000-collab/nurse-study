@@ -9,7 +9,7 @@ Este manual explica, sem programação, como cuidar do app no dia a dia.
 | **Vercel** | Publica o app (o link público) | vercel.com |
 | **Supabase** | Contas, banco de dados e arquivos | supabase.com |
 | **GitHub** | Guarda o código | github.com/cassianec2000-collab/nurse-study |
-| **Groq** | IA do tutor e voz → texto (grátis) | console.groq.com |
+| **Google AI Studio (Gemini)** | IA do tutor, questões e resumos (grátis) | aistudio.google.com |
 | **Google Cloud** | Voz natural e login com Google | console.cloud.google.com |
 
 Link do app: **https://nurse-study-six.vercel.app**
@@ -24,9 +24,9 @@ Depois de mudar qualquer variável: **Implantações → ⋯ → Reimplantar**.
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Chave pública do Supabase | não |
 | `NEXT_PUBLIC_SITE_URL` | Link do app (para os e-mails) | não |
 | `NEXT_PUBLIC_CONTACT_EMAIL` | E-mail de contato na página de Privacidade (opcional) | não |
-| `AI_API_KEY` | Chave do Groq | **sim** |
-| `AI_MODEL` | Modelo de conversa (padrão `llama-3.3-70b-versatile`) | não |
-| `AI_STT_MODEL` | Modelo de voz → texto (padrão `whisper-large-v3-turbo`) | não |
+| `AI_API_KEY` | Chave da IA: Gemini (começa com `AIza`) ou Groq (começa com `gsk_`). O app reconhece sozinho | **sim** |
+| `AI_MODEL` | Modelo de conversa (opcional; Gemini: `gemini-flash-latest`, com reservas automáticas) | não |
+| `AI_STT_MODEL` | Só com Groq: modelo de voz → texto. Com Gemini, o próprio navegador reconhece a voz | não |
 | `AI_DAILY_MESSAGES` | Limite de mensagens de IA por estudante por dia (padrão 60) | não |
 | `AI_DAILY_AUDIO_SECONDS` | Limite de segundos de voz por estudante por dia (padrão 1200 = 20 min) | não |
 | `TTS_API_KEY` | Chave do Google Cloud para a voz natural | **sim** |
@@ -36,8 +36,11 @@ Depois de mudar qualquer variável: **Implantações → ⋯ → Reimplantar**.
 **Nunca** coloque chaves secretas no chat, no código ou no GitHub: só na Vercel.
 
 ### Trocar a IA
-- **O tutor parou de responder com a mensagem "modelo indisponível":** o Groq aposentou o modelo. Veja os modelos atuais em console.groq.com → *Models* e troque `AI_MODEL`.
-- **Usar outra IA** (Gemini, OpenRouter, Claude via compatível…): mude `AI_BASE_URL`, `AI_API_KEY` e `AI_MODEL`.
+- **Hoje o app usa o Gemini.** A chave fica em aistudio.google.com → *Get API key*. Crie a chave num **projeto SEM faturamento**, para continuar no plano gratuito.
+- **"Modelo indisponível":** o Google aposentou o modelo. Veja os nomes atuais em ai.google.dev/gemini-api/docs/models e coloque em `AI_MODEL`.
+- **Voltar para o Groq:** troque `AI_API_KEY` por uma chave `gsk_…`. A voz passa a ser reconhecida pelo servidor (Whisper).
+- **Outra IA compatível** (OpenRouter etc.): defina `AI_BASE_URL`, `AI_API_KEY` e `AI_MODEL`.
+- **Privacidade:** no plano gratuito do Gemini, o Google pode usar o conteúdo enviado. A página /privacidade já avisa isso.
 
 ### Trocar a voz
 Outras vozes femininas Chirp 3 HD em pt-BR: `pt-BR-Chirp3-HD-Kore`, `pt-BR-Chirp3-HD-Leda`, `pt-BR-Chirp3-HD-Despina`.
@@ -58,7 +61,7 @@ Os scripts ficam na pasta `supabase/migrations` e devem ser rodados **em ordem**
 |---|---|---|
 | Vercel | Hobby | Uso comercial ou tráfego muito alto |
 | Supabase | 500 MB de banco e 1 GB de arquivos | Muitos materiais enviados (cada estudante tem até 150 MB) |
-| Groq | Cota diária compartilhada | Se muitas pessoas usarem ao mesmo tempo, aparece "IA ocupada" |
+| Gemini (AI Studio) | Cota diária gratuita compartilhada | Se muitas pessoas usarem ao mesmo tempo, aparece "IA ocupada" |
 | Google (voz) | 1 milhão de caracteres/mês nas vozes Chirp 3 HD | Mantenha o alerta de orçamento ligado |
 
 **Atenção:** projetos grátis do Supabase **pausam depois de 7 dias sem uso**. Se o app parar de logar, entre no Supabase e clique em **Restore** (*Restaurar*).
