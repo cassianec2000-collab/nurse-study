@@ -23,9 +23,8 @@ export function scriptForTable(table: string): string {
 
 export function friendlyDbError(message: string | undefined | null, fallback = "Não consegui salvar."): string {
   if (!message) return fallback;
-  const table = message.match(/(?:table|relation) ['"]?(?:public\.)?([a-z_]+)['"]?/i)?.[1];
   if (/does not exist|could not find the (table|function)|schema cache/i.test(message)) {
-    return `Falta rodar o script ${table ? scriptForTable(table) : "do banco"} no Editor SQL do Supabase. Veja Minha conta → Diagnóstico.`;
+    return "Falta preparar o banco: rode o script TUDO_EM_UM.sql no Editor SQL do Supabase. Veja Minha conta → Diagnóstico.";
   }
   if (/row-level security|permission denied|violates.*policy/i.test(message)) {
     return "O banco recusou por permissão. Rode de novo os scripts no Editor SQL do Supabase (Minha conta → Diagnóstico).";

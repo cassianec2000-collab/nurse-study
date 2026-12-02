@@ -48,8 +48,8 @@ Se a voz escolhida não existir, o app usa `pt-BR-Neural2-A` e, em último caso,
 
 ## 3. Banco de dados (Supabase → Editor SQL)
 
-Os scripts ficam na pasta `supabase/migrations` e devem ser rodados **em ordem**, uma vez cada:
-`0001` → `0002` → `0003` → `0004` → `0005`. Rodar de novo não estraga nada.
+**Jeito mais fácil:** rode o arquivo **`supabase/TUDO_EM_UM.sql`**, que junta todos os scripts (0001 a 0006). Pode rodar quantas vezes quiser: ele não apaga nada.
+Os scripts separados ficam em `supabase/migrations`. Se algo não salvar, abra **Minha conta → Diagnóstico do app**.
 
 - **Ver usuárias:** Autenticação → Usuários.
 - **Apagar uma conta a pedido de alguém:** Autenticação → Usuários → ⋯ → *Delete user*.

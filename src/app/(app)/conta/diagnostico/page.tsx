@@ -51,9 +51,14 @@ async function runChecks(): Promise<Check[]> {
 
   // Tabelas (cada script cria algumas)
   const missingScripts = new Set<string>();
+  const firstError: Record<string, string> = {};
   for (const t of TABLES) {
     const { error } = await supabase.from(t).select("*", { count: "exact", head: true });
-    if (error) missingScripts.add(scriptForTable(t));
+    if (error) {
+      const s = scriptForTable(t);
+      missingScripts.add(s);
+      firstError[s] ??= `${t}: ${error.message}`.slice(0, 160);
+    }
   }
   // Funções
   const tts = await supabase.rpc("use_tts", { p_day: "2026-01-01", p_chars: 0, p_limit: 1 });
@@ -64,7 +69,11 @@ async function runChecks(): Promise<Check[]> {
   for (const s of ["0001", "0002", "0003", "0004", "0005"]) {
     checks.push(
       missingScripts.has(s)
-        ? { label: `Script ${s} do banco`, status: "erro", fix: `Rode o script ${s} no Supabase: Editor SQL → Nova consulta → colar tudo → Executar.` }
+        ? {
+            label: `Script ${s} do banco`,
+            status: "erro",
+            fix: `Rode o script TUDO_EM_UM.sql no Supabase (Editor SQL → Nova consulta → colar tudo → Executar).${firstError[s] ? ` Detalhe: ${firstError[s]}` : ""}`,
+          }
         : { label: `Script ${s} do banco`, status: "ok" },
     );
   }
@@ -74,7 +83,7 @@ async function runChecks(): Promise<Check[]> {
   checks.push(
     profile
       ? { label: "Seu perfil existe", status: "ok" }
-      : { label: "Seu perfil existe", status: "erro", fix: "Rode o script 0004 no Supabase (ele cria o perfil que faltou)." },
+      : { label: "Seu perfil existe", status: "erro", fix: "Rode o script TUDO_EM_UM.sql no Supabase (ele cria o perfil que faltou)." },
   );
 
   // Pasta de arquivos

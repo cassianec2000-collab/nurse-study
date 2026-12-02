@@ -18,7 +18,7 @@ export class AiError extends Error {
 /** Mensagem amigável para cada tipo de erro do serviço de IA */
 function friendly(status: number, detail = ""): string {
   const extra = detail ? ` (${AI.provider} ${status}: ${detail.slice(0, 160)})` : ` (${AI.provider} ${status})`;
-  if (status === 429) return "A IA gratuita está muito ocupada agora. Espere 1 minutinho e tente de novo.";
+  if (status === 429 || status === 503) return "A IA gratuita está muito ocupada agora. Espere 1 minutinho e tente de novo.";
   if (status === 401 || status === 403) return `A chave da IA não foi aceita. Confira AI_API_KEY na Vercel.${extra}`;
   if (status === 404 || status === 400) return `O modelo de IA configurado não está disponível.${extra}`;
   return `A IA não respondeu agora. Tente de novo em instantes.${extra}`;
@@ -58,6 +58,11 @@ export async function chatCompletion(
     if (isGemini) body.reasoning_effort = "none"; // respostas rápidas, sem "pensar" demais
 
     let res = await call(body);
+    // Modelo congestionado (503) ou falha passageira: espera um pouco e tenta de novo uma vez
+    if (res.status === 503 || res.status === 500 || res.status === 502) {
+      await new Promise((r) => setTimeout(r, 1500));
+      res = await call(body);
+    }
     // Se o modelo recusar algum ajuste opcional, tenta de novo sem ele
     if (res.status === 400 && "reasoning_effort" in body) {
       delete body.reasoning_effort;
@@ -73,7 +78,8 @@ export async function chatCompletion(
     }
     lastStatus = res.status;
     lastDetail = await errorDetail(res);
-    if (res.status !== 404 && res.status !== 400) break; // só troca de modelo se ele não existir
+    // Troca para o próximo modelo se este não existir ou estiver congestionado
+    if (![400, 404, 500, 502, 503].includes(res.status)) break;
   }
   throw new AiError(friendly(lastStatus, lastDetail), lastStatus);
 }
