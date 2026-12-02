@@ -30,9 +30,16 @@ describe("chatCompletion", () => {
     expect(JSON.parse(fetchMock.mock.calls[1][1].body).response_format).toBeUndefined();
   });
 
+  it("cota do dia esgotada: avisa que renova amanhã e não insiste", async () => {
+    const fetchMock = vi.fn().mockImplementation(async () => reply(429, { error: { message: "Quota exceeded for metric: requests per day" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(chatCompletion("r", [])).rejects.toThrow(/renova amanhã/);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("explica com gentileza quando a IA está ocupada", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(reply(429, {})));
-    await expect(chatCompletion("r", [])).rejects.toThrow(/ocupada/);
+    await expect(chatCompletion("r", [])).rejects.toThrow(/limite de uso/);
     await expect(chatCompletion("r", [])).rejects.toBeInstanceOf(AiError);
   });
 });

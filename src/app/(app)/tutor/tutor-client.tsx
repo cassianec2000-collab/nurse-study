@@ -31,6 +31,7 @@ import {
 import { Card, Disclaimer, ErrorNote, Pill, btn, cx } from "@/components/ui";
 import { LogoMark } from "@/components/logo";
 import { RichText } from "@/components/rich-text";
+import { readApi } from "@/lib/api-client";
 import { TUTOR_MODES } from "@/lib/sample-data";
 import { logStudy, resolveMistake } from "@/lib/actions";
 import {
@@ -187,11 +188,12 @@ export function TutorClient({
           focus: focus ?? undefined,
         }),
       });
-      const data = await res.json().catch(() => ({ error: "Sua sessão expirou. Entre de novo." }));
+      const data = await readApi<{ text: string; source: "material" | "geral"; sourceName: string | null; mistake: string | null }>(res);
       if (!res.ok || data.error) throw new Error(data.error ?? "A IA não respondeu agora.");
       const reply: Message = { id: crypto.randomUUID(), from: "tutor", text: data.text, source: data.source, sourceName: data.sourceName };
       setMessages((m) => [...m, reply]);
-      if (data.mistake) setMistakes((list) => (list.some((x) => x.topic === data.mistake) ? list : [{ id: crypto.randomUUID(), topic: data.mistake }, ...list].slice(0, 8)));
+      const mistake = data.mistake;
+      if (mistake) setMistakes((list) => (list.some((x) => x.topic === mistake) ? list : [{ id: crypto.randomUUID(), topic: mistake }, ...list].slice(0, 8)));
       if (channel === "voz" && (naturalVoice || canSpeak())) {
         setStatus("falando");
         await speak(reply.text, naturalVoice);
@@ -239,7 +241,7 @@ export function TutorClient({
       form.append("audio", blob, "fala");
       form.append("seconds", String(Math.ceil(seconds)));
       const res = await fetch("/api/transcrever", { method: "POST", body: form });
-      const data = await res.json().catch(() => ({ error: "Sua sessão expirou. Entre de novo." }));
+      const data = await readApi<{ text: string }>(res);
       if (!res.ok || data.error) throw new Error(data.error ?? "Não consegui entender.");
       return data.text as string;
     }

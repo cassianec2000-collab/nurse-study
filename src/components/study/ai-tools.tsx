@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { AlertTriangle, Lightbulb } from "lucide-react";
 import { cx } from "../ui";
+import { readApi } from "@/lib/api-client";
 
 export type Source = { type: "geral" | "material" | "disciplina"; value: string; topic?: string };
 export type MaterialOption = { id: string; title: string; discipline: string };
@@ -18,7 +19,7 @@ export function useGenerate<T>() {
     setError(null);
     try {
       const res = await fetch("/api/gerar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      const data = await res.json().catch(() => ({ error: "Sua sessão expirou. Entre de novo." }));
+      const data = await readApi<{ result: T }>(res);
       if (!res.ok || data.error) throw new Error(data.error ?? "Algo deu errado.");
       return data.result as T;
     } catch (e) {

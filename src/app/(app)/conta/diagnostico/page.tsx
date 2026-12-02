@@ -10,7 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { AI, isAiConfigured, aiProviderName } from "@/lib/ai/config";
 import { isTtsConfigured } from "@/lib/ai/tts";
-import { chatCompletion } from "@/lib/ai/client";
+import { chatCompletion, lastModelUsed } from "@/lib/ai/client";
 import { scriptForTable } from "@/lib/db-errors";
 
 export const metadata: Metadata = { title: "Diagnóstico" };
@@ -48,6 +48,30 @@ async function runChecks(): Promise<Check[]> {
     return checks;
   }
   checks.push({ label: "Você está logada", status: "ok" });
+
+  // ---- Velocidade: onde o app roda e quanto o banco demora ----
+  const region = process.env.VERCEL_REGION ?? "local";
+  const REGION_NAMES: Record<string, string> = { gru1: "São Paulo", iad1: "Washington (EUA)", sfo1: "São Francisco (EUA)", cle1: "Cleveland (EUA)", fra1: "Frankfurt" };
+  checks.push({
+    label: `Servidor do app: ${REGION_NAMES[region] ?? region} (${region})`,
+    status: region === "gru1" || region === "local" ? "ok" : "aviso",
+    fix: region === "gru1" || region === "local" ? undefined : "Na Vercel: Configurações → Funções → Região: escolha a mesma região do Supabase (São Paulo = gru1) e reimplante.",
+  });
+  const times: number[] = [];
+  for (let i = 0; i < 3; i++) {
+    const t0 = Date.now();
+    await supabase.from("profiles").select("id").eq("id", auth.user.id).maybeSingle();
+    times.push(Date.now() - t0);
+  }
+  const dbMs = times.sort((a, b) => a - b)[1];
+  checks.push({
+    label: `Tempo de cada consulta ao banco: ${dbMs} ms`,
+    status: dbMs < 80 ? "ok" : dbMs < 200 ? "aviso" : "erro",
+    fix:
+      dbMs < 80
+        ? undefined
+        : "O app e o banco estão longe um do outro. Confira a região do Supabase (Configurações do projeto → Geral) e deixe a Vercel na mesma região.",
+  });
 
   // Tabelas (cada script cria algumas)
   const missingScripts = new Set<string>();
@@ -99,8 +123,14 @@ async function runChecks(): Promise<Check[]> {
     checks.push({ label: "IA (tutor, questões, resumos)", status: "erro", fix: "Na Vercel, adicione AI_API_KEY com a chave do Gemini (do Google AI Studio) e reimplante." });
   } else {
     try {
+      const t0 = Date.now();
       const raw = await chatCompletion('Responda apenas com o JSON {"ok": true}.', [{ role: "user", content: "teste" }], { maxTokens: 30 });
-      checks.push({ label: `IA respondendo (${aiProviderName()})`, status: raw ? "ok" : "aviso", fix: raw ? undefined : "A IA respondeu vazio. Tente de novo em 1 minuto." });
+      const secs = ((Date.now() - t0) / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+      checks.push({
+        label: `IA respondendo (${aiProviderName()}) em ${secs} s`,
+        status: raw ? "ok" : "aviso",
+        fix: raw ? `Modelo: ${lastModelUsed() ?? AI.model}` : "A IA respondeu vazio. Tente de novo em 1 minuto.",
+      });
     } catch (e) {
       checks.push({
         label: `IA (${aiProviderName()})`,

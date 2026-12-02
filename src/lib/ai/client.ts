@@ -18,11 +18,29 @@ export class AiError extends Error {
 /** Mensagem amigável para cada tipo de erro do serviço de IA */
 function friendly(status: number, detail = ""): string {
   const extra = detail ? ` (${AI.provider} ${status}: ${detail.slice(0, 160)})` : ` (${AI.provider} ${status})`;
-  if (status === 429 || status === 503) return "A IA gratuita está muito ocupada agora. Espere 1 minutinho e tente de novo.";
+  if (status === 429) {
+    return /day|daily|per_day|PerDay/i.test(detail)
+      ? "A cota gratuita de IA de hoje acabou. Ela renova amanhã. 💜"
+      : `A IA gratuita está no limite de uso agora. Espere 1 minutinho e tente de novo.${extra}`;
+  }
+  if (status === 503) return "A IA do Google está congestionada agora. Espere 1 minutinho e tente de novo.";
+  if (status === 504) return "A IA demorou demais para responder. Tente de novo (de preferência com uma pergunta mais curta).";
   if (status === 401 || status === 403) return `A chave da IA não foi aceita. Confira AI_API_KEY na Vercel.${extra}`;
   if (status === 404 || status === 400) return `O modelo de IA configurado não está disponível.${extra}`;
   return `A IA não respondeu agora. Tente de novo em instantes.${extra}`;
 }
+
+/** Último modelo que respondeu bem (o app tenta ele primeiro da próxima vez) */
+let lastGoodModel: string | null = null;
+/** O modelo recusou o ajuste "reasoning_effort"? Então não mandamos mais (economiza uma tentativa) */
+let skipReasoning = false;
+/** Para o diagnóstico mostrar qual modelo respondeu */
+export function lastModelUsed() {
+  return lastGoodModel;
+}
+
+const TOTAL_BUDGET_MS = 45_000; // a Vercel corta em 60 s: paramos antes para dar uma mensagem clara
+const MAX_MODELS = 3; // no máximo 3 modelos por pergunta (poupa a cota gratuita)
 
 export async function chatCompletion(
   system: string,
@@ -30,6 +48,7 @@ export async function chatCompletion(
   opts: { maxTokens?: number; temperature?: number } = {},
 ): Promise<string> {
   const isGemini = AI.provider === "gemini";
+  const deadline = Date.now() + TOTAL_BUDGET_MS;
   const call = (b: object) =>
     fetch(`${AI.baseUrl}/chat/completions`, {
       method: "POST",
@@ -40,14 +59,17 @@ export async function chatCompletion(
         ...(isGemini ? { "x-goog-api-key": AI.apiKey } : {}),
       },
       body: JSON.stringify(b),
-      signal: AbortSignal.timeout(55_000),
-    });
+      // Cada tentativa espera no máximo 25 s (ou o que sobrar do tempo total)
+      signal: AbortSignal.timeout(Math.max(3000, Math.min(25_000, deadline - Date.now()))),
+    }).catch((e: Error) => new Response(JSON.stringify({ error: { message: e.name === "TimeoutError" ? "demorou demais" : e.message } }), { status: 504 }));
 
   let lastStatus = 500;
   let lastDetail = "";
-  // Tenta cada modelo da lista (se o Google aposentar ou congestionar um, usa o próximo)
-  const models = isGemini && !process.env.AI_MODEL ? await geminiModels() : AI.models;
+  const base = isGemini && !process.env.AI_MODEL ? await geminiModels() : AI.models;
+  const models = [...new Set([lastGoodModel, ...base].filter((m): m is string => Boolean(m)))].slice(0, MAX_MODELS);
+
   for (const model of models) {
+    if (Date.now() > deadline - 3000) break; // sem tempo para outra tentativa
     const body: Record<string, unknown> = {
       model,
       temperature: opts.temperature ?? 0.6,
@@ -56,31 +78,35 @@ export async function chatCompletion(
       response_format: { type: "json_object" },
       messages: [{ role: "system", content: system }, ...history],
     };
-    if (isGemini) body.reasoning_effort = "none"; // respostas rápidas, sem "pensar" demais
+    if (isGemini && !skipReasoning) body.reasoning_effort = "none"; // respostas rápidas
 
     let res = await call(body);
-    // Modelo congestionado (503) ou falha passageira: espera um pouco e tenta de novo uma vez
-    if (res.status === 503 || res.status === 500 || res.status === 502) {
-      await new Promise((r) => setTimeout(r, 1500));
-      res = await call(body);
-    }
     // Se o modelo recusar algum ajuste opcional, tenta de novo sem ele
     if (res.status === 400 && "reasoning_effort" in body) {
       delete body.reasoning_effort;
       res = await call(body);
+      if (res.ok) skipReasoning = true;
     }
-    if (res.status === 400) {
+    if (res.status === 400 && "response_format" in body) {
       delete body.response_format;
       res = await call(body);
     }
     if (res.ok) {
       const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-      return data.choices?.[0]?.message?.content ?? "";
+      const text = data.choices?.[0]?.message?.content ?? "";
+      if (text.trim()) {
+        lastGoodModel = model;
+        return text;
+      }
+      lastStatus = 502;
+      lastDetail = "resposta vazia";
+      continue;
     }
     lastStatus = res.status;
     lastDetail = await errorDetail(res);
-    // Troca para o próximo modelo se este não existir ou estiver congestionado
-    if (![400, 404, 500, 502, 503].includes(res.status)) break;
+    if (model === lastGoodModel) lastGoodModel = null;
+    // 429 = cota gratuita esgotada: tentar outro modelo só gastaria mais
+    if (res.status === 429 || res.status === 401 || res.status === 403) break;
   }
   throw new AiError(friendly(lastStatus, lastDetail), lastStatus);
 }
