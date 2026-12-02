@@ -60,3 +60,65 @@ export function formatClock(seconds: number): string {
   const s = seconds % 60;
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
+
+/* ===================== Datas (horário de Brasília) ===================== */
+
+/** Fuso usado no app inteiro, para "hoje" ser o mesmo dia do Brasil */
+export const TIME_ZONE = "America/Sao_Paulo";
+
+/** Data de hoje no Brasil no formato AAAA-MM-DD */
+export function localDateString(now: Date = new Date()): string {
+  // en-CA já formata como AAAA-MM-DD
+  return new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+}
+
+/** Soma (ou subtrai) dias de uma data AAAA-MM-DD */
+export function addDays(date: string, days: number): string {
+  const d = new Date(date + "T12:00:00Z");
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Dias entre duas datas AAAA-MM-DD (b - a) */
+export function diffDays(a: string, b: string): number {
+  return Math.round((Date.parse(b + "T12:00:00Z") - Date.parse(a + "T12:00:00Z")) / 86_400_000);
+}
+
+/**
+ * Sequência de dias estudados.
+ * Conta para trás a partir de hoje. Se hoje ainda não estudou,
+ * a sequência de ontem continua valendo (ela só quebra se passar um dia inteiro).
+ */
+export function computeStreak(studyDates: string[], today: string): number {
+  const days = new Set(studyDates);
+  let cursor = days.has(today) ? today : addDays(today, -1);
+  let streak = 0;
+  while (days.has(cursor)) {
+    streak++;
+    cursor = addDays(cursor, -1);
+  }
+  return streak;
+}
+
+/** Segunda-feira da semana de uma data */
+export function startOfWeek(date: string): string {
+  const weekday = new Date(date + "T12:00:00Z").getUTCDay(); // 0 = domingo
+  return addDays(date, -((weekday + 6) % 7));
+}
+
+const WEEKDAY_LABELS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
+
+/** Minutos estudados em cada dia da semana atual (segunda a domingo) */
+export function weekMinutes(sessions: { study_date: string; minutes: number }[], today: string) {
+  const monday = startOfWeek(today);
+  return WEEKDAY_LABELS.map((day, i) => {
+    const date = addDays(monday, i);
+    const minutes = sessions.filter((s) => s.study_date === date).reduce((sum, s) => sum + s.minutes, 0);
+    return { day, date, minutes, isToday: date === today, isFuture: date > today };
+  });
+}
+
+/** Total de minutos de um dia */
+export function minutesOn(sessions: { study_date: string; minutes: number }[], date: string): number {
+  return sessions.filter((s) => s.study_date === date).reduce((sum, s) => sum + s.minutes, 0);
+}

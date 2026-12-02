@@ -21,7 +21,9 @@ import {
   Stethoscope,
   Flower2,
 } from "lucide-react";
-import { Card, IconBadge, PageHeader, Pill, SectionTitle, btn } from "@/components/ui";
+import { Card, IconBadge, PageHeader, Pill, PreviewPill, SectionTitle, btn } from "@/components/ui";
+import { DiaryForm } from "@/components/diary-form";
+import { getDiaryEntries } from "@/lib/data";
 import { Checklist, DoseCalculator, DripCalculator } from "@/components/study-widgets";
 
 export const metadata: Metadata = { title: "Estágio" };
@@ -63,7 +65,8 @@ const SBAR = [
   { k: "R", t: "Recomendação", ex: "Reavaliar a dor em 1 h e comunicar a enfermeira se não houver melhora." },
 ];
 
-export default function EstagioPage() {
+export default async function EstagioPage() {
+  const entries = await getDiaryEntries();
   return (
     <div className="rise">
       <PageHeader icon={Stethoscope} tone="teal" title="Estágio" subtitle="Chegue segura, aprenda rápido e brilhe no campo." />
@@ -163,28 +166,37 @@ export default function EstagioPage() {
         </Card>
       </div>
 
-      <SectionTitle>Diário de estágio</SectionTitle>
-      <Card>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="font-semibold">Hoje · Clínica Médica</p>
-          <Pill tone="amber">Resumo da semana sai no domingo</Pill>
-        </div>
-        <label htmlFor="diario" className="sr-only">
-          O que você viveu hoje no estágio?
-        </label>
-        <textarea
-          id="diario"
-          rows={4}
-          placeholder="O que você fez, aprendeu e quer melhorar hoje? (Não escreva nomes nem dados de pacientes.)"
-          className="mt-3 w-full rounded-2xl border border-line bg-bg p-4 outline-none focus:border-primary"
-        />
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" className={btn.primary}>Salvar registro</button>
-          <button type="button" className={btn.ghost}>
-            <Mic size={18} aria-hidden /> Ditar
-          </button>
-        </div>
-      </Card>
+      <SectionTitle>
+        <span id="diario" className="scroll-mt-24">
+          Diário de estágio
+        </span>
+      </SectionTitle>
+      <div className="grid gap-5 lg:grid-cols-2">
+        <Card>
+          <DiaryForm />
+        </Card>
+        <Card>
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h3 className="font-semibold">Registros recentes</h3>
+            <PreviewPill when="resumo semanal na Etapa 5" />
+          </div>
+          {entries.length === 0 ? (
+            <p className="text-sm text-muted">Seu primeiro registro vai aparecer aqui. 📓</p>
+          ) : (
+            <ul className="space-y-3">
+              {entries.map((e) => (
+                <li key={e.id} className="rounded-2xl bg-surface-2 p-4">
+                  <p className="text-xs font-bold uppercase tracking-wide text-muted">
+                    {new Date(e.entry_date + "T12:00:00").toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "short" })}
+                    {e.sector && ` · ${e.sector}`}
+                  </p>
+                  <p className="mt-1 whitespace-pre-line">{e.content}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
     </div>
   );
 }

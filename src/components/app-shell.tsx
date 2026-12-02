@@ -15,7 +15,11 @@ import { ThemeToggle } from "./theme-toggle";
 import { cx } from "./ui";
 import { MOBILE_PRIMARY, NAV_ITEMS, isActive } from "@/lib/navigation";
 
-export function AppShell({ children }: { children: ReactNode }) {
+export type ShellUser = { name: string; semester: number | null; demo: boolean };
+
+export function AppShell({ children, user }: { children: ReactNode; user: ShellUser }) {
+  const initial = user.name.trim().charAt(0).toUpperCase() || "?";
+  const subtitle = (user.semester ? `${user.semester}º semestre` : "Minha conta") + (user.demo ? " · exemplo" : "");
   const pathname = usePathname();
   const [moreOpen, setMoreOpen] = useState(false);
 
@@ -77,13 +81,17 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
         <div className="space-y-3">
           <ThemeToggle withLabel />
-          <Link href="/entrar" className="flex items-center gap-3 rounded-2xl bg-surface-2 p-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-pink font-semibold text-pink-strong">
-              A
+          <Link
+            href="/conta"
+            aria-current={pathname === "/conta" ? "page" : undefined}
+            className="flex items-center gap-3 rounded-2xl bg-surface-2 p-3 transition hover:bg-primary-soft"
+          >
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-pink font-semibold text-pink-strong">
+              {initial}
             </span>
-            <span className="text-sm">
-              <span className="block font-semibold text-ink">Ana Souza</span>
-              <span className="block text-muted">6º semestre · conta de exemplo</span>
+            <span className="min-w-0 text-sm">
+              <span className="block truncate font-semibold text-ink">{user.name}</span>
+              <span className="block text-muted">{subtitle}</span>
             </span>
           </Link>
         </div>
@@ -99,6 +107,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           <ThemeToggle />
         </header>
 
+        {user.demo && (
+          <p className="border-b border-line bg-amber px-4 py-2 text-center text-sm font-medium text-amber-strong">
+            Modo demonstração: dados de exemplo. Nada é salvo até o login ser ligado.
+          </p>
+        )}
         <main id="conteudo" className="mx-auto w-full max-w-5xl flex-1 px-4 pb-32 pt-6 sm:px-6 lg:px-10 lg:pb-12 lg:pt-10">
           {children}
         </main>
@@ -200,11 +213,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </li>
               ))}
               <li>
-                <Link href="/entrar" className="flex items-center gap-3 rounded-2xl bg-surface-2 p-3">
-                  <span className="flex h-11 w-11 items-center justify-center rounded-full bg-pink font-semibold text-pink-strong">A</span>
+                <Link href="/conta" className="flex items-center gap-3 rounded-2xl bg-surface-2 p-3">
+                  <span className="flex h-11 w-11 items-center justify-center rounded-full bg-pink font-semibold text-pink-strong">{initial}</span>
                   <span>
                     <span className="block font-semibold">Minha conta</span>
-                    <span className="block text-sm text-muted">Entrar e configurações</span>
+                    <span className="block text-sm text-muted">Perfil, privacidade e sair</span>
                   </span>
                 </Link>
               </li>

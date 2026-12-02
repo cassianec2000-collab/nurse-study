@@ -1,0 +1,39 @@
+/**
+ * LGPD: baixa um arquivo com TODOS os dados da estudante logada.
+ */
+import { NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { localDateString } from "@/lib/study";
+
+export async function GET() {
+  if (!isSupabaseConfigured()) {
+    return NextResponse.json({ aviso: "Modo demonstração: não há dados salvos." });
+  }
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) return NextResponse.json({ erro: "Entre na sua conta." }, { status: 401 });
+
+  const [profile, sessions, exams, diary] = await Promise.all([
+    supabase.from("profiles").select("*").eq("id", auth.user.id).maybeSingle(),
+    supabase.from("study_sessions").select("study_date, minutes, kind, created_at").order("study_date"),
+    supabase.from("exams").select("title, discipline, exam_date, created_at").order("exam_date"),
+    supabase.from("diary_entries").select("entry_date, sector, content, created_at").order("entry_date"),
+  ]);
+
+  const body = {
+    exportado_em: new Date().toISOString(),
+    conta: { email: auth.user.email, criada_em: auth.user.created_at },
+    perfil: profile.data,
+    tempo_de_estudo: sessions.data ?? [],
+    provas: exams.data ?? [],
+    diario_de_estagio: diary.data ?? [],
+  };
+  return new NextResponse(JSON.stringify(body, null, 2), {
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Content-Disposition": `attachment; filename="nurse-study-meus-dados-${localDateString()}.json"`,
+      "Cache-Control": "no-store",
+    },
+  });
+}

@@ -1,5 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { daysUntil, doseVolume, dripRate, formatClock, formatMinutes, goalPercent, greeting } from "./study";
+import {
+  addDays,
+  computeStreak,
+  daysUntil,
+  diffDays,
+  doseVolume,
+  dripRate,
+  formatClock,
+  formatMinutes,
+  goalPercent,
+  greeting,
+  localDateString,
+  minutesOn,
+  startOfWeek,
+  weekMinutes,
+} from "./study";
 import { NAV_ITEMS, isActive } from "./navigation";
 
 describe("greeting", () => {
@@ -79,5 +94,56 @@ describe("navegação", () => {
     expect(isActive("/", "/")).toBe(true);
     expect(isActive("/", "/provas")).toBe(false);
     expect(isActive("/provas", "/provas/flashcards")).toBe(true);
+  });
+});
+
+describe("datas no fuso do Brasil", () => {
+  it("23h em Brasília (02h UTC) ainda é o mesmo dia", () => {
+    expect(localDateString(new Date("2026-12-03T02:00:00Z"))).toBe("2026-12-02");
+  });
+  it("soma dias atravessando o mês", () => {
+    expect(addDays("2026-11-30", 1)).toBe("2026-12-01");
+    expect(addDays("2026-03-01", -1)).toBe("2026-02-28");
+  });
+  it("conta dias até a prova", () => {
+    expect(diffDays("2026-12-02", "2026-12-08")).toBe(6);
+  });
+  it("segunda-feira da semana", () => {
+    expect(startOfWeek("2026-12-02")).toBe("2026-11-30"); // quarta → segunda
+    expect(startOfWeek("2026-12-06")).toBe("2026-11-30"); // domingo → segunda anterior
+  });
+});
+
+describe("computeStreak (sequência)", () => {
+  const today = "2026-12-02";
+  it("conta dias seguidos até hoje", () => {
+    expect(computeStreak(["2026-11-30", "2026-12-01", "2026-12-02"], today)).toBe(3);
+  });
+  it("não quebra se hoje ainda não estudou", () => {
+    expect(computeStreak(["2026-11-30", "2026-12-01"], today)).toBe(2);
+  });
+  it("quebra se pulou um dia", () => {
+    expect(computeStreak(["2026-11-29", "2026-11-30"], today)).toBe(0);
+  });
+  it("sem estudos, zero", () => {
+    expect(computeStreak([], today)).toBe(0);
+  });
+});
+
+describe("weekMinutes / minutesOn", () => {
+  const sessions = [
+    { study_date: "2026-11-30", minutes: 25 },
+    { study_date: "2026-11-30", minutes: 30 },
+    { study_date: "2026-12-02", minutes: 15 },
+    { study_date: "2026-11-20", minutes: 99 },
+  ];
+  it("soma por dia da semana atual", () => {
+    const w = weekMinutes(sessions, "2026-12-02");
+    expect(w.map((d) => d.minutes)).toEqual([55, 0, 15, 0, 0, 0, 0]);
+    expect(w[2].isToday).toBe(true);
+    expect(w[3].isFuture).toBe(true);
+  });
+  it("total do dia", () => {
+    expect(minutesOn(sessions, "2026-11-30")).toBe(55);
   });
 });

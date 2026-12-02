@@ -4,16 +4,22 @@
  */
 import type { Metadata } from "next";
 import { ChartNoAxesColumnIncreasing, Clock, Flame, Lock, Medal, Target, TrendingDown, Trophy } from "lucide-react";
-import { Card, IconBadge, PageHeader, Pill, ProgressBar, SectionTitle } from "@/components/ui";
-import { ACCURACY, ACHIEVEMENTS, SAMPLE_USER, WEAK_POINTS, WEEK_HOURS } from "@/lib/sample-data";
+import { Card, IconBadge, PageHeader, Pill, PreviewPill, ProgressBar, SectionTitle } from "@/components/ui";
+import { getStudyOverview, getViewer } from "@/lib/data";
+import { ACCURACY, ACHIEVEMENTS, WEAK_POINTS } from "@/lib/sample-data";
 import { formatMinutes } from "@/lib/study";
 
 export const metadata: Metadata = { title: "Progresso" };
 
-export default function ProgressoPage() {
-  const totalWeek = WEEK_HOURS.reduce((s, d) => s + d.minutes, 0);
-  const maxDay = Math.max(...WEEK_HOURS.map((d) => d.minutes));
-  const best = WEEK_HOURS.find((d) => d.minutes === maxDay)!;
+export default async function ProgressoPage() {
+  const [viewer, overview] = await Promise.all([getViewer(), getStudyOverview()]);
+  const WEEK = overview.week;
+  const totalWeek = overview.weekTotal;
+  const goal = viewer.dailyGoalMinutes;
+  // A escala do gráfico vai até o maior valor entre o melhor dia e a meta
+  const maxDay = Math.max(goal, ...WEEK.map((d) => d.minutes));
+  const best = WEEK.reduce((a, b) => (b.minutes > a.minutes ? b : a));
+  const weeklyGoalHours = Math.round((goal * 7) / 60);
 
   return (
     <div className="rise">
@@ -23,9 +29,9 @@ export default function ProgressoPage() {
       <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
           { icon: Clock, tone: "primary", label: "Nesta semana", value: formatMinutes(totalWeek) },
-          { icon: Flame, tone: "pink", label: "Sequência", value: `${SAMPLE_USER.streakDays} dias` },
-          { icon: Target, tone: "teal", label: "Acerto geral", value: "72%" },
-          { icon: Trophy, tone: "amber", label: "Conquistas", value: "3 de 6" },
+          { icon: Flame, tone: "pink", label: "Sequência", value: `${overview.streak} ${overview.streak === 1 ? "dia" : "dias"}` },
+          { icon: Target, tone: "teal", label: "Acerto geral", value: "Em breve" },
+          { icon: Trophy, tone: "amber", label: "Conquistas", value: "Em breve" },
         ].map((s) => (
           <li key={s.label}>
             <Card as="div" className="p-4">
@@ -42,22 +48,23 @@ export default function ProgressoPage() {
         <Card>
           <h2 className="font-semibold">Tempo de estudo por dia</h2>
           <p className="text-sm text-muted">
-            Seu melhor dia foi {best.day}: {formatMinutes(best.minutes)}.
+            {best.minutes > 0 ? `Seu melhor dia foi ${best.day}: ${formatMinutes(best.minutes)}.` : "Seus estudos desta semana aparecem aqui."}
           </p>
           <figure className="mt-5">
             <div className="relative flex h-44 items-end gap-2 border-b border-line" aria-hidden>
               {/* Linha de referência da meta diária (60 min) */}
               <div
                 className="absolute inset-x-0 border-t border-dashed border-muted/50"
-                style={{ bottom: `${(SAMPLE_USER.goalMinutes / maxDay) * 100}%` }}
+                style={{ bottom: `${(goal / maxDay) * 100}%` }}
               >
-                <span className="absolute -top-5 right-0 text-xs text-muted">meta 1h</span>
+                <span className="absolute -top-5 right-0 text-xs text-muted">meta {formatMinutes(goal)}</span>
               </div>
-              {WEEK_HOURS.map((d) => (
+              {WEEK.map((d) => (
                 <div key={d.day} className="group relative flex h-full flex-1 items-end">
+                  {/* barra mínima visível para dias sem estudo */}
                   <div
                     className="w-full rounded-t-[4px] bg-primary transition group-hover:brightness-110"
-                    style={{ height: `${(d.minutes / maxDay) * 100}%` }}
+                    style={{ height: d.minutes > 0 ? `${Math.max(3, (d.minutes / maxDay) * 100)}%` : "0%" }}
                   />
                   <span className="pointer-events-none absolute -top-7 left-1/2 hidden -translate-x-1/2 whitespace-nowrap rounded-lg bg-ink px-2 py-1 text-xs text-bg group-hover:block">
                     {formatMinutes(d.minutes)}
@@ -66,8 +73,8 @@ export default function ProgressoPage() {
               ))}
             </div>
             <div className="mt-2 flex gap-2 text-center text-xs text-muted" aria-hidden>
-              {WEEK_HOURS.map((d) => (
-                <span key={d.day} className="flex-1">
+              {WEEK.map((d) => (
+                <span key={d.day} className={"flex-1" + (d.isToday ? " font-bold text-ink" : "")}>
                   {d.day}
                 </span>
               ))}
@@ -76,7 +83,7 @@ export default function ProgressoPage() {
             <table className="sr-only">
               <caption>Minutos estudados por dia nesta semana</caption>
               <tbody>
-                {WEEK_HOURS.map((d) => (
+                {WEEK.map((d) => (
                   <tr key={d.day}>
                     <th scope="row">{d.day}</th>
                     <td>{formatMinutes(d.minutes)}</td>
@@ -89,7 +96,10 @@ export default function ProgressoPage() {
 
         {/* Acerto por disciplina */}
         <Card>
-          <h2 className="font-semibold">Acerto por disciplina</h2>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-semibold">Acerto por disciplina</h2>
+            <PreviewPill when="Etapa 5" />
+          </div>
           <p className="text-sm text-muted">Nas questões dos últimos 30 dias.</p>
           <ul className="mt-4 space-y-4">
             {ACCURACY.map((a) => (
@@ -105,7 +115,7 @@ export default function ProgressoPage() {
         </Card>
       </div>
 
-      <SectionTitle>Pontos para reforçar</SectionTitle>
+      <SectionTitle action={<PreviewPill when="Etapa 5" />}>Pontos para reforçar</SectionTitle>
       <ul className="grid gap-3 sm:grid-cols-3">
         {WEAK_POINTS.map((w) => (
           <li key={w.topic}>
@@ -125,7 +135,7 @@ export default function ProgressoPage() {
         ))}
       </ul>
 
-      <SectionTitle>Conquistas</SectionTitle>
+      <SectionTitle action={<PreviewPill when="Etapa 6" />}>Conquistas</SectionTitle>
       <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {ACHIEVEMENTS.map((a) => (
           <li key={a.title}>
@@ -151,7 +161,7 @@ export default function ProgressoPage() {
       <Card>
         <ul className="space-y-4">
           {[
-            { t: "Estudar 7 horas", done: totalWeek / 60, total: 7, unit: "h" },
+            { t: `Estudar ${weeklyGoalHours} horas`, done: totalWeek / 60, total: weeklyGoalHours, unit: "h" },
             { t: "Fazer 100 questões", done: 64, total: 100, unit: "" },
             { t: "3 simulados orais", done: 2, total: 3, unit: "" },
           ].map((g) => (

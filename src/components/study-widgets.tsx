@@ -10,6 +10,8 @@ import { Check, Pause, Play, RotateCcw, X } from "lucide-react";
 import { Card, Pill, btn, cx } from "./ui";
 import { dripRate, doseVolume, formatClock } from "@/lib/study";
 import { SAMPLE_FLASHCARDS, SAMPLE_QUESTION } from "@/lib/sample-data";
+import { logStudy, type ActionState } from "@/lib/actions";
+import { FormMessage } from "./form-bits";
 
 /* ---------------- Questão ---------------- */
 export function QuestionCard() {
@@ -124,19 +126,28 @@ export function Pomodoro() {
   const [seconds, setSeconds] = useState(FOCUS);
   const [running, setRunning] = useState(false);
   const [onBreak, setOnBreak] = useState(false);
+  const [saved, setSaved] = useState<ActionState>(null);
 
+  // Relógio: tira 1 segundo a cada segundo enquanto estiver rodando
   useEffect(() => {
     if (!running) return;
-    const id = setInterval(() => {
-      setSeconds((s) => {
-        if (s > 1) return s - 1;
-        // Acabou: troca entre foco e pausa
-        setOnBreak((b) => !b);
-        return onBreak ? FOCUS : BREAK;
-      });
-    }, 1000);
+    const id = setInterval(() => setSeconds((s) => Math.max(0, s - 1)), 1000);
     return () => clearInterval(id);
-  }, [running, onBreak]);
+  }, [running]);
+
+  // Quando chega a zero: se era foco, salva 25 min no progresso e começa a pausa
+  useEffect(() => {
+    if (seconds > 0) return;
+    if (!onBreak) {
+      logStudy(FOCUS / 60, "pomodoro").then(setSaved);
+      try {
+        navigator.vibrate?.(300);
+      } catch {}
+    }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- troca de fase do Pomodoro
+    setOnBreak((b) => !b);
+    setSeconds(onBreak ? FOCUS : BREAK);
+  }, [seconds, onBreak]);
 
   const total = onBreak ? BREAK : FOCUS;
   const pct = ((total - seconds) / total) * 100;
@@ -168,6 +179,12 @@ export function Pomodoro() {
           <RotateCcw size={18} />
         </button>
       </div>
+      <p className="mt-3 text-xs text-muted">Cada ciclo de foco completo soma 25 min na sua meta do dia.</p>
+      {saved && (
+        <div className="mt-3 text-left">
+          <FormMessage state={saved} />
+        </div>
+      )}
     </Card>
   );
 }

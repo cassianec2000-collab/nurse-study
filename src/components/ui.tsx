@@ -190,3 +190,12 @@ export function ErrorNote({ title, children }: { title: string; children: ReactN
     </div>
   );
 }
+
+/** Selo "Prévia": marca partes que ainda usam dados de exemplo */
+export function PreviewPill({ when }: { when: string }) {
+  return (
+    <Pill tone="amber" className="whitespace-nowrap">
+      Prévia · {when}
+    </Pill>
+  );
+}
