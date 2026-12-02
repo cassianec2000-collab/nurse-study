@@ -22,9 +22,11 @@ const DEMO_MSG: ActionState = {
 /** Abre o Supabase já conferindo o login. Devolve null se não houver ninguém logado. */
 async function authed() {
   const supabase = await createClient();
-  const { data } = await supabase.auth.getUser();
-  if (!data.user) return null;
-  return { supabase, user: data.user };
+  // getClaims confere a assinatura do login no próprio servidor do app (mais rápido que getUser)
+  const { data } = await supabase.auth.getClaims();
+  const id = data?.claims?.sub;
+  if (!id) return null;
+  return { supabase, user: { id } };
 }
 
 function text(form: FormData, key: string, max: number): string {
@@ -117,7 +119,7 @@ export async function updateProfile(_prev: ActionState, form: FormData): Promise
   const semester = Number(form.get("semester")) || null;
   const goal = Number(form.get("daily_goal_minutes"));
   if (!fullName) return { ok: false, message: "Diga como você quer ser chamada." };
-  if (semester !== null && (semester < 1 || semester > 12)) return { ok: false, message: "Semestre entre 1 e 12." };
+  if (semester !== null && (semester < 1 || semester > 10)) return { ok: false, message: "Semestre entre 1 e 10." };
   if (!Number.isInteger(goal) || goal < 5 || goal > 600) return { ok: false, message: "Meta entre 5 e 600 minutos." };
   const a = await authed();
   if (!a) return { ok: false, message: "Entre na sua conta." };

@@ -45,7 +45,7 @@ export function WelcomeForm({ name, semester }: { name: string; semester: number
             <option value="" disabled>
               Escolha…
             </option>
-            {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => (
+            {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
               <option key={n} value={n}>
                 {n}º semestre
               </option>

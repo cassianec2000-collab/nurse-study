@@ -20,7 +20,7 @@ export function ProfileForm({ viewer }: { viewer: Pick<Viewer, "name" | "semeste
           <span className="text-sm font-medium">Semestre</span>
           <select name="semester" defaultValue={viewer.semester ?? ""} className="mt-1 min-h-12 w-full rounded-2xl border border-line bg-surface px-4 outline-none focus:border-primary">
             <option value="">—</option>
-            {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => (
+            {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
               <option key={n} value={n}>
                 {n}º semestre
               </option>

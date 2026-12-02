@@ -45,22 +45,25 @@ export const getViewer = cache(async (): Promise<Viewer> => {
   if (!isSupabaseConfigured()) return DEMO_VIEWER;
 
   const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user) redirect("/entrar");
+  // getClaims confere o login sem uma ida extra ao servidor de autenticação (mais rápido)
+  const { data: auth } = await supabase.auth.getClaims();
+  const claims = auth?.claims;
+  if (!claims?.sub) redirect("/entrar");
 
   const { data: profile } = await supabase
     .from("profiles")
     .select("full_name, semester, daily_goal_minutes")
-    .eq("id", auth.user.id)
+    .eq("id", claims.sub)
     .maybeSingle();
 
-  const metaName = String(auth.user.user_metadata?.full_name ?? auth.user.user_metadata?.name ?? "").trim();
+  const meta = (claims.user_metadata ?? {}) as Record<string, unknown>;
+  const metaName = String(meta.full_name ?? meta.name ?? "").trim();
   const name = profile?.full_name || metaName || "Estudante";
   return {
-    id: auth.user.id,
+    id: claims.sub,
     name,
     firstName: name.split(" ")[0],
-    email: auth.user.email ?? "",
+    email: String(claims.email ?? ""),
     semester: profile?.semester ?? null,
     dailyGoalMinutes: profile?.daily_goal_minutes ?? 60,
     demo: false,
