@@ -23,16 +23,17 @@ export async function POST(request: NextRequest) {
   } catch {
     return NextResponse.json({ error: "Pedido inválido." }, { status: 400 });
   }
-  const mode: TutorMode = TUTOR_MODE_IDS.includes(body.mode as TutorMode) ? (body.mode as TutorMode) : "simulado";
+  const mode: TutorMode = TUTOR_MODE_IDS.includes(body.mode as TutorMode) ? (body.mode as TutorMode) : "livre";
   const history = sanitizeHistory(body.history);
   const materialId = typeof body.materialId === "string" && /^[0-9a-f-]{36}$/i.test(body.materialId) ? body.materialId : null;
   const discipline = typeof body.discipline === "string" ? body.discipline.slice(0, 60) : null;
+  const channel: "texto" | "voz" = body.channel === "voz" ? "voz" : "texto";
   const focus = typeof body.focus === "string" ? body.focus.replace(/[<>{}]/g, "").trim().slice(0, 120) || null : null;
   const lastUser = [...history].reverse().find((t) => t.role === "user")?.content ?? "";
 
   // Modo demonstração (sem Supabase ou sem chave de IA): respostas de exemplo
   if (!isSupabaseConfigured() || !isAiConfigured()) {
-    return NextResponse.json({ ...demoReply(mode, history.length === 0), demo: true });
+    return NextResponse.json({ ...demoReply(mode, history.length === 0, channel), demo: true });
   }
 
   const supabase = await createClient();
@@ -83,11 +84,14 @@ export async function POST(request: NextRequest) {
     chunks,
     mistakes: mode === "entrevista" ? [] : (mistakes ?? []).map((m) => m.topic),
     focus,
+    channel,
   });
 
   try {
-    const raw = await chatCompletion(system, history.length ? history : [{ role: "user", content: OPENING_REQUEST }]);
-    const reply = parseTutorReply(raw, chunks.length > 0);
+    const raw = await chatCompletion(system, history.length ? history : [{ role: "user", content: OPENING_REQUEST }], {
+      maxTokens: channel === "texto" ? 1500 : 400,
+    });
+    const reply = parseTutorReply(raw, chunks.length > 0, channel);
     const sourceName = reply.source === "material" ? (chunks[0]?.source ?? scopeLabel) : null;
 
     if (reply.mistake) {

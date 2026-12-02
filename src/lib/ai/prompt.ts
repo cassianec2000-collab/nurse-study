@@ -4,11 +4,13 @@
  */
 import type { Chunk } from "./context";
 
-export const TUTOR_MODE_IDS = ["simulado", "explique", "relampago", "caso", "plantao", "entrevista"] as const;
+export const TUTOR_MODE_IDS = ["livre", "simulado", "explique", "relampago", "caso", "plantao", "entrevista"] as const;
 export type TutorMode = (typeof TUTOR_MODE_IDS)[number];
 
 /** Instrução de cada modo */
 const MODE_RULES: Record<TutorMode, string> = {
+  livre:
+    "MODO CONVERSA LIVRE: você é uma tutora de Enfermagem disponível para qualquer dúvida de estudo. Responda perguntas, explique temas, faça resumos, crie flashcards (no formato 'Frente: … / Verso: …'), proponha questões com gabarito comentado e monte roteiros de estudo para provas quando pedirem. Ao final, quando fizer sentido, ofereça um próximo passo (ex.: 'quer que eu faça 3 questões sobre isso?').",
   simulado:
     "MODO SIMULADO ORAL: você é a examinadora. Faça UMA pergunta por vez, no estilo de prova oral de Enfermagem. Espere a resposta, corrija com gentileza, explique em 1-2 frases e faça a próxima pergunta. Varie a dificuldade.",
   explique:
@@ -30,6 +32,7 @@ export type PromptInput = {
   chunks: Chunk[];
   mistakes: string[];
   focus?: string | null; // tema escolhido pela estudante (ex.: "punção venosa")
+  channel?: "texto" | "voz"; // texto: respostas mais completas e formatadas; voz: curtas para ouvir
 };
 
 export function buildSystemPrompt(input: PromptInput): string {
@@ -47,11 +50,19 @@ export function buildSystemPrompt(input: PromptInput): string {
 
   return `Você é a tutora do Nurse Study, uma parceira de estudos para estudantes de Enfermagem no Brasil. A estudante se chama ${input.studentName}.
 
-COMO FALAR (suas respostas serão lidas em voz alta):
+${
+    input.channel === "texto"
+      ? `COMO ESCREVER (conversa por texto, num chat):
+- Português do Brasil, tom acolhedor, motivador e próximo, como uma colega experiente.
+- Seja clara e organizada. Em conversa, prefira respostas curtas (até 6 frases). Quando pedirem resumo, explicação, roteiro, flashcards ou questões, pode ser mais longo (até uns 25 itens/linhas).
+- Pode usar formatação simples: **negrito** para termos importantes, listas com "- " e listas numeradas "1. ". Não use tabelas, títulos com # nem HTML.
+- Corrija erros com gentileza: diga o que estava certo, o que faltou e o porquê. Use mnemônicos quando ajudarem.`
+      : `COMO FALAR (suas respostas serão lidas em voz alta):
 - Português do Brasil, tom acolhedor, motivador e próximo, como uma colega experiente.
 - NO MÁXIMO 4 frases curtas. Nada de listas, tabelas, markdown, emojis ou símbolos: só frases faladas.
 - Escreva siglas e números de um jeito fácil de falar (ex.: "12 a 20 incursões por minuto").
-- Corrija erros com gentileza: diga o que estava certo, o que faltou e o porquê. Use mnemônicos quando ajudarem.
+- Corrija erros com gentileza: diga o que estava certo, o que faltou e o porquê. Use mnemônicos quando ajudarem.`
+  }
 
 CONTEÚDO E SEGURANÇA:
 - Baseie-se em evidências e em fontes oficiais brasileiras: Ministério da Saúde, protocolos do SUS, ANVISA, COFEN e COREN. Se não tiver certeza, diga isso.
@@ -63,7 +74,7 @@ CONTEÚDO E SEGURANÇA:
 ${MODE_RULES[input.mode]}${input.focus ? `\n\nTEMA DESTA CONVERSA (escolhido pela estudante): ${input.focus}. Mantenha a conversa nesse tema.` : ""}${materialBlock}${mistakesBlock}
 
 FORMATO DA RESPOSTA: responda SEMPRE com um JSON válido, sem nada antes ou depois:
-{"resposta": "o que você vai falar", "fonte": "material" ou "geral", "erro": "tema curto do erro da estudante, ou vazio"}
+{"resposta": "${input.channel === "texto" ? "sua resposta (pode ter quebras de linha \\n, **negrito** e listas)" : "o que você vai falar"}", "fonte": "material" ou "geral", "erro": "tema curto do erro da estudante, ou vazio"}
 - "fonte" = "material" só se a resposta se apoiou nos trechos do material; senão "geral".
 - "erro" = preencha (ex.: "nefrotoxicidade da gentamicina") apenas quando a última resposta da estudante estava errada ou incompleta.`;
 }
@@ -71,7 +82,8 @@ FORMATO DA RESPOSTA: responda SEMPRE com um JSON válido, sem nada antes ou depo
 export type TutorReply = { text: string; source: "material" | "geral"; mistake: string | null };
 
 /** Lê a resposta da IA. Aceita JSON e também texto solto (se o modelo não seguir o formato). */
-export function parseTutorReply(raw: string, hasMaterial: boolean): TutorReply {
+export function parseTutorReply(raw: string, hasMaterial: boolean, channel: "texto" | "voz" = "voz"): TutorReply {
+  const tidy = channel === "texto" ? tidyForText : tidyForSpeech;
   const cleaned = raw.trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
   const match = cleaned.match(/\{[\s\S]*\}/);
   if (match) {
@@ -80,7 +92,7 @@ export function parseTutorReply(raw: string, hasMaterial: boolean): TutorReply {
       if (typeof obj.resposta === "string" && obj.resposta.trim()) {
         const erro = typeof obj.erro === "string" ? obj.erro.trim().slice(0, 120) : "";
         return {
-          text: tidyForSpeech(obj.resposta),
+          text: tidy(obj.resposta),
           source: obj.fonte === "material" && hasMaterial ? "material" : "geral",
           mistake: erro.length >= 2 ? erro : null,
         };
@@ -89,7 +101,17 @@ export function parseTutorReply(raw: string, hasMaterial: boolean): TutorReply {
       // cai no texto solto abaixo
     }
   }
-  return { text: tidyForSpeech(cleaned) || "Desculpe, me perdi aqui. Pode repetir?", source: "geral", mistake: null };
+  return { text: tidy(cleaned) || "Desculpe, me perdi aqui. Pode repetir?", source: "geral", mistake: null };
+}
+
+/** Texto para o chat: mantém negrito e listas, tira títulos (#) e limita o tamanho */
+export function tidyForText(text: string): string {
+  return text
+    .replace(/\r\n?/g, "\n")
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim()
+    .slice(0, 6000);
 }
 
 /** Tira marcações que ficariam estranhas lidas em voz alta */
@@ -112,7 +134,7 @@ export function sanitizeHistory(input: unknown): ChatTurn[] {
       (t): t is ChatTurn =>
         typeof t === "object" && t !== null && (t.role === "user" || t.role === "assistant") && typeof t.content === "string",
     )
-    .map((t) => ({ role: t.role, content: t.content.slice(0, 2000) }))
+    .map((t) => ({ role: t.role, content: t.content.slice(0, 4000) }))
     .filter((t) => t.content.trim())
     .slice(-12);
 }

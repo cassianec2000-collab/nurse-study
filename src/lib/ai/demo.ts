@@ -4,6 +4,7 @@
 import type { TutorMode } from "./prompt";
 
 const OPENINGS: Record<TutorMode, string> = {
+  livre: "Oi! Sou a sua tutora de Enfermagem. Pode me perguntar qualquer coisa: explico temas, faço **resumos**, **flashcards**, **questões** e até um **roteiro para a sua prova**. Por onde começamos?",
   simulado: "Oi! Vamos ao simulado oral. Primeira pergunta: quais são os valores normais de frequência respiratória no adulto?",
   explique: "Oi! Me diga qual assunto você quer entender hoje, que eu explico de um jeito simples.",
   relampago: "Revisão relâmpago valendo! O que significa a sigla SAE?",
@@ -12,11 +13,15 @@ const OPENINGS: Record<TutorMode, string> = {
   entrevista: "Olá! Obrigada por vir. Para começar, me conte um pouco sobre você e por que escolheu a Enfermagem.",
 };
 
-export function demoReply(mode: TutorMode, opening: boolean) {
+export function demoReply(mode: TutorMode, opening: boolean, channel: "texto" | "voz" = "voz") {
+  const textAnswer =
+    "Ótima pergunta! Aqui vai um exemplo de resposta (modo demonstração):\n\n**Choque hipovolêmico** é a má perfusão causada por perda de volume.\n- **Sinais:** taquicardia, pele fria, enchimento capilar > 2 s\n- **Cuidados:** 2 acessos calibrosos, monitorar diurese, aquecer\n\nQuer que eu faça 3 questões sobre isso?";
   return {
     text: opening
       ? OPENINGS[mode]
-      : "Boa resposta! Este é o modo demonstração: assim que a IA for configurada, eu corrijo de verdade, com base nos seus materiais e nos protocolos oficiais.",
+      : channel === "texto"
+        ? textAnswer
+        : "Boa resposta! Este é o modo demonstração: assim que a IA for configurada, eu corrijo de verdade, com base nos seus materiais e nos protocolos oficiais.",
     source: "geral" as const,
     sourceName: null,
     mistake: null,
@@ -64,6 +69,17 @@ export const DEMO_GENERATED = {
       { titulo: "Implementação", itens: ["Prescrição de enfermagem"] },
       { titulo: "Avaliação", itens: ["Resultados", "Reavaliar o plano"] },
     ],
+  },
+  roteiro: {
+    tipo: "roteiro",
+    titulo: "Roteiro: P2 de Farmacologia (exemplo)",
+    visao_geral: "A prova costuma cobrar mecanismo de ação, efeitos adversos e cuidados de enfermagem. Comece pelos antimicrobianos, que têm mais peso.",
+    topicos: [
+      { titulo: "Antimicrobianos", prioridade: "alta", o_que_saber: ["Classes e exemplos", "Nefro e ototoxicidade dos aminoglicosídeos", "Cuidados na administração EV"], perguntas: ["Por que monitorar a creatinina na gentamicina?"] },
+      { titulo: "Analgésicos e AINEs", prioridade: "alta", o_que_saber: ["Escada analgésica da OMS", "Riscos gástricos e renais dos AINEs"], perguntas: ["Qual o principal efeito adverso dos AINEs?"] },
+      { titulo: "Cálculo de medicação", prioridade: "media", o_que_saber: ["Gotejamento macro e micro", "Regra de três da dose"], perguntas: ["500 mL em 8 h dá quantas gotas/min?"] },
+    ],
+    dicas: ["Faça 10 questões por dia", "Revise o banco de erros na véspera", "Durma bem antes da prova"],
   },
   diario: {
     resumo: "Que semana intensa! Você praticou sinais vitais, acompanhou punções e foi se soltando na comunicação com a equipe. (Exemplo do modo demonstração.)",

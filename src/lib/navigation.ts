@@ -7,7 +7,7 @@ import {
   ChartNoAxesColumnIncreasing,
   GraduationCap,
   House,
-  Mic,
+  MessageCircleHeart,
   Stethoscope,
   type LucideIcon,
 } from "lucide-react";
@@ -16,7 +16,7 @@ export type NavItem = { href: string; label: string; icon: LucideIcon; descripti
 
 export const NAV_ITEMS: NavItem[] = [
   { href: "/", label: "Início", icon: House, description: "Seu dia de estudos" },
-  { href: "/tutor", label: "Tutor de Voz", icon: Mic, description: "Converse por áudio" },
+  { href: "/tutor", label: "Tutor IA", icon: MessageCircleHeart, description: "Converse por texto ou voz" },
   { href: "/materiais", label: "Materiais", icon: BookOpenText, description: "PDFs, fotos e slides" },
   { href: "/provas", label: "Provas", icon: GraduationCap, description: "Questões e flashcards" },
   { href: "/estagio", label: "Estágio", icon: Stethoscope, description: "Guias e procedimentos" },

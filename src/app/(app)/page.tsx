@@ -5,7 +5,7 @@
  * ganham vida nas próximas etapas.
  */
 import Link from "next/link";
-import { ArrowRight, BookOpenText, CalendarDays, CalendarPlus, Flame, Layers, Lightbulb, Mic, Stethoscope, Target } from "lucide-react";
+import { ArrowRight, BookOpenText, CalendarDays, CalendarPlus, Flame, Layers, Lightbulb, ListChecks, MessageCircleHeart, NotebookPen, Route, Sparkles, Stethoscope, Target } from "lucide-react";
 import { Card, Disclaimer, IconBadge, Pill, ProgressRing, SectionTitle, btn, cx } from "@/components/ui";
 import { GreetingText } from "@/components/greeting-text";
 import { QuickLog } from "@/components/quick-log";
@@ -49,10 +49,10 @@ export default async function HomePage() {
             <p className="mt-2 max-w-md text-[0.95rem] leading-snug text-white/90 sm:text-base">
               {exam ? (
                 <>
-                  A prova de {exam.discipline} {countdownText(exam.inDays)}. Que tal 15 minutos de simulado oral agora?
+                  A prova de {exam.discipline} {countdownText(exam.inDays)}. Que tal pedir ao tutor um roteiro de estudo?
                 </>
               ) : (
-                <>Pronta para estudar? Uma conversa de 15 minutos com o tutor já faz diferença.</>
+                <>Pronta para estudar? Tire dúvidas, peça resumos ou faça questões com o tutor.</>
               )}
             </p>
           </div>
@@ -62,11 +62,39 @@ export default async function HomePage() {
           >
             <span className="relative flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-[#9b7cf0] to-[#e27fae] text-white sm:h-14 sm:w-14">
               <span className="ripple absolute inset-0 rounded-full bg-[#9b7cf0]" aria-hidden />
-              <Mic size={22} className="relative" aria-hidden />
+              <MessageCircleHeart size={22} className="relative" aria-hidden />
             </span>
-            Falar com o tutor
+            Conversar com o tutor
           </Link>
         </div>
+      </section>
+
+      {/* Estude com IA: atalhos para as ferramentas inteligentes */}
+      <section aria-labelledby="ia-titulo" className="mt-5">
+        <h2 id="ia-titulo" className="mb-3 flex items-center gap-2 font-display text-xl font-semibold">
+          <Sparkles size={20} className="text-primary-text" aria-hidden /> Estude com IA
+        </h2>
+        <ul className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+          {(
+            [
+              { href: "/tutor", icon: MessageCircleHeart, tone: "primary", t: "Tirar dúvidas", d: "Chat por texto ou voz" },
+              { href: "/provas/resumos", icon: NotebookPen, tone: "pink", t: "Resumo de um tema", d: "Resumos e mapas mentais" },
+              { href: "/provas/flashcards", icon: Layers, tone: "teal", t: "Flashcards", d: "Criados pela IA" },
+              { href: "/provas/questoes", icon: ListChecks, tone: "amber", t: "Questões", d: "Com correção comentada" },
+              { href: "/provas/resumos", icon: Route, tone: "primary", t: "Roteiro da prova", d: "O que estudar primeiro" },
+            ] as const
+          ).map((c) => (
+            <li key={c.t} className="last:col-span-2 lg:last:col-span-1">
+              <Link href={c.href} className="flex h-full flex-col gap-2 rounded-3xl border border-line bg-surface p-4 shadow-soft transition hover:-translate-y-0.5 hover:border-primary/40">
+                <IconBadge icon={c.icon} tone={c.tone} size="sm" />
+                <span>
+                  <span className="block font-semibold leading-tight">{c.t}</span>
+                  <span className="text-sm text-muted">{c.d}</span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
       </section>
 
       {/* Meta, sequência, flashcards */}

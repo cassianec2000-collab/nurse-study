@@ -49,7 +49,7 @@ export default async function ProcedimentoPage({ params }: PageProps<"/estagio/p
               ))}
             </ul>
           </Card>
-          <Link href={`/tutor?modo=simulado&tema=${encodeURIComponent(`passo a passo do procedimento: ${p.name}`)}`} className={btn.primary + " w-full"}>
+          <Link href={`/tutor?modo=simulado&voz=1&tema=${encodeURIComponent(`passo a passo do procedimento: ${p.name}`)}`} className={btn.primary + " w-full"}>
             <Mic size={18} aria-hidden /> Treinar por voz com o tutor
           </Link>
         </div>

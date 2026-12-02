@@ -56,7 +56,7 @@ export default async function SetorPage({ params }: PageProps<"/estagio/setor/[s
         </Card>
       </div>
       <div className="mt-5 flex flex-wrap gap-2">
-        <Link href={`/tutor?modo=simulado&tema=${encodeURIComponent(`estágio em ${s.name}`)}`} className={btn.primary}>
+        <Link href={`/tutor?modo=simulado&voz=1&tema=${encodeURIComponent(`estágio em ${s.name}`)}`} className={btn.primary}>
           <Mic size={18} aria-hidden /> Simulado oral sobre {s.name}
         </Link>
         <Link href={`/tutor?modo=caso&tema=${encodeURIComponent(`caso clínico típico de ${s.name}`)}`} className={btn.soft}>

@@ -8,6 +8,7 @@ import { Calculator, CalendarDays, ClipboardList, Layers, Network, PenLine, Repe
 import { Card, IconBadge, PageHeader, SectionTitle } from "@/components/ui";
 import { ExamForm, ExamList } from "@/components/exam-form";
 import { PlanTasks } from "@/components/plan-tasks";
+import { ExamGuide } from "@/components/exam-guide";
 import { Pomodoro } from "@/components/study-widgets";
 import { getFlashcardStats, getPlanTasks, getUpcomingExams, getWrongAttempts } from "@/lib/data";
 import { localDateString } from "@/lib/study";
@@ -27,7 +28,7 @@ export default async function ProvasPage() {
     { href: "/provas/questoes?tipo=calculo", icon: Calculator, tone: "amber", t: "Cálculo de dosagem", d: "Gotejamento e diluição" },
     { href: "/provas/flashcards", icon: Layers, tone: "teal", t: "Flashcards", d: `${flash.due.length} para revisar hoje` },
     { href: "/provas/erros", icon: Repeat, tone: "pink", t: "Banco de erros", d: `${wrong.length} ${wrong.length === 1 ? "questão" : "questões"} para refazer` },
-    { href: "/provas/resumos", icon: Network, tone: "primary", t: "Resumos e mapas", d: "Gerados dos seus materiais" },
+    { href: "/provas/resumos", icon: Network, tone: "primary", t: "Resumos e roteiros", d: "De qualquer tema ou material" },
     { href: "#pomodoro", icon: Timer, tone: "amber", t: "Pomodoro", d: "25 min de foco" },
   ] as const;
 
@@ -59,6 +60,7 @@ export default async function ProvasPage() {
               {nextTasks.length === 0 && (
                 <p className="mt-2 text-sm text-muted">Toque no ícone de atualizar ↻ em “Minhas provas” para montar o cronograma.</p>
               )}
+              <ExamGuide examId={next.id} title={next.title} />
             </>
           )}
         </Card>

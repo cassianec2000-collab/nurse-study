@@ -6,7 +6,7 @@ import { useState } from "react";
 import { AlertTriangle, Lightbulb } from "lucide-react";
 import { cx } from "../ui";
 
-export type Source = { type: "geral" | "material" | "disciplina"; value: string };
+export type Source = { type: "geral" | "material" | "disciplina"; value: string; topic?: string };
 export type MaterialOption = { id: string; title: string; discipline: string };
 
 /** Chama /api/gerar e cuida de "carregando" e "erro" */
@@ -32,12 +32,13 @@ export function useGenerate<T>() {
 }
 
 export function sourceBody(source: Source, materials: MaterialOption[]) {
+  const topic = source.topic?.trim() || undefined;
   if (source.type === "material") {
     const m = materials.find((x) => x.id === source.value);
-    return { materialId: source.value, discipline: m?.discipline };
+    return { materialId: source.value, discipline: m?.discipline, topic };
   }
-  if (source.type === "disciplina") return { discipline: source.value };
-  return {};
+  if (source.type === "disciplina") return { discipline: source.value, topic };
+  return { topic };
 }
 
 const selectClass = "mt-1 min-h-12 w-full rounded-2xl border border-line bg-bg px-3 outline-none focus:border-primary";
@@ -65,11 +66,11 @@ export function SourcePicker({
           value={value.type}
           onChange={(e) => {
             const type = e.target.value as Source["type"];
-            onChange({ type, value: type === "material" ? (materials[0]?.id ?? "") : type === "disciplina" ? (disciplines[0] ?? "") : "" });
+            onChange({ type, value: type === "material" ? (materials[0]?.id ?? "") : type === "disciplina" ? (disciplines[0] ?? "") : "", topic: value.topic });
           }}
           className={selectClass}
         >
-          {allowGeneral && <option value="geral">Conhecimento geral</option>}
+          {allowGeneral && <option value="geral">Só o tema que eu escrever</option>}
           <option value="disciplina">Uma disciplina</option>
           <option value="material" disabled={!materials.length}>
             Um material meu {materials.length ? "" : "(envie em Materiais)"}
@@ -79,7 +80,7 @@ export function SourcePicker({
       {value.type === "material" && (
         <label className="block">
           <span className="text-sm font-medium">Material</span>
-          <select value={value.value} onChange={(e) => onChange({ type: "material", value: e.target.value })} className={selectClass}>
+          <select value={value.value} onChange={(e) => onChange({ ...value, type: "material", value: e.target.value })} className={selectClass}>
             {materials.map((m) => (
               <option key={m.id} value={m.id}>
                 {m.title}
@@ -91,7 +92,7 @@ export function SourcePicker({
       {value.type === "disciplina" && (
         <label className="block">
           <span className="text-sm font-medium">Disciplina</span>
-          <select value={value.value} onChange={(e) => onChange({ type: "disciplina", value: e.target.value })} className={selectClass}>
+          <select value={value.value} onChange={(e) => onChange({ ...value, type: "disciplina", value: e.target.value })} className={selectClass}>
             {disciplines.map((d) => (
               <option key={d}>
                 {d}
@@ -101,6 +102,16 @@ export function SourcePicker({
           </select>
         </label>
       )}
+      <label className="block sm:col-span-2">
+        <span className="text-sm font-medium">Tema {value.type === "geral" ? "" : "(opcional)"}</span>
+        <input
+          value={value.topic ?? ""}
+          maxLength={120}
+          onChange={(e) => onChange({ ...value, topic: e.target.value })}
+          placeholder="Ex.: Insuficiência cardíaca, insulinoterapia, pré-natal…"
+          className="mt-1 min-h-12 w-full rounded-2xl border border-line bg-bg px-4 outline-none focus:border-primary"
+        />
+      </label>
     </div>
   );
 }
@@ -166,5 +177,70 @@ export function MindMapView({ data }: { data: MindMapData }) {
         ))}
       </ul>
     </figure>
+  );
+}
+
+export type GuideData = {
+  tipo: "roteiro";
+  titulo: string;
+  visao_geral: string;
+  topicos: { titulo: string; prioridade: "alta" | "media" | "baixa"; o_que_saber: string[]; perguntas: string[] }[];
+  dicas: string[];
+};
+
+const PRIORITY = {
+  alta: { label: "Prioridade alta", className: "bg-pink text-pink-strong" },
+  media: { label: "Prioridade média", className: "bg-amber text-amber-strong" },
+  baixa: { label: "Prioridade baixa", className: "bg-teal text-teal-strong" },
+};
+
+/** Roteiro da prova: tópicos por prioridade, o que saber e perguntas para se testar */
+export function GuideView({ data }: { data: GuideData }) {
+  return (
+    <article className="space-y-4">
+      <div>
+        <h3 className="font-display text-2xl font-semibold">{data.titulo}</h3>
+        {data.visao_geral && <p className="mt-1 text-muted">{data.visao_geral}</p>}
+      </div>
+      <ol className="space-y-3">
+        {data.topicos.map((t, i) => (
+          <li key={t.titulo} className="rounded-2xl border border-line bg-surface-2 p-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-sm font-bold text-on-primary">{i + 1}</span>
+              <h4 className="flex-1 font-semibold">{t.titulo}</h4>
+              <span className={cx("rounded-full px-2.5 py-0.5 text-xs font-bold", PRIORITY[t.prioridade].className)}>{PRIORITY[t.prioridade].label}</span>
+            </div>
+            <ul className="mt-2 space-y-1">
+              {t.o_que_saber.map((x) => (
+                <li key={x} className="flex gap-2">
+                  <span className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-hidden />
+                  {x}
+                </li>
+              ))}
+            </ul>
+            {t.perguntas.length > 0 && (
+              <div className="mt-3 rounded-xl bg-surface p-3 text-sm">
+                <p className="font-semibold text-primary-text">Teste-se:</p>
+                <ul className="mt-1 space-y-1">
+                  {t.perguntas.map((q) => (
+                    <li key={q}>❓ {q}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </li>
+        ))}
+      </ol>
+      {data.dicas.length > 0 && (
+        <section className="rounded-2xl bg-teal p-4">
+          <h4 className="font-semibold text-teal-strong">Dicas para a prova</h4>
+          <ul className="mt-2 space-y-1">
+            {data.dicas.map((d) => (
+              <li key={d}>✓ {d}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </article>
   );
 }

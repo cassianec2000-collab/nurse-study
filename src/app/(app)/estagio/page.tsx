@@ -116,7 +116,7 @@ export default async function EstagioPage() {
                 <p className="text-sm text-muted">{p.passos.length} etapas · ver passo a passo</p>
               </Link>
               <Link
-                href={`/tutor?modo=simulado&tema=${encodeURIComponent(`passo a passo do procedimento: ${p.name}`)}`}
+                href={`/tutor?modo=simulado&voz=1&tema=${encodeURIComponent(`passo a passo do procedimento: ${p.name}`)}`}
                 className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-primary-soft px-3 text-sm font-semibold text-primary-text"
               >
                 <Mic size={16} aria-hidden /> Treinar
@@ -145,7 +145,7 @@ export default async function EstagioPage() {
             </li>
           ))}
         </ol>
-        <Link href="/tutor?modo=plantao" className={btn.primary + " mt-4 w-full sm:w-auto"}>
+        <Link href="/tutor?modo=plantao&voz=1" className={btn.primary + " mt-4 w-full sm:w-auto"}>
           <Mic size={18} aria-hidden /> Treinar uma passagem por voz
         </Link>
       </Card>

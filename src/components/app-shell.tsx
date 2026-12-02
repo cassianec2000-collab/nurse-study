@@ -9,7 +9,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { Ellipsis, Mic, X } from "lucide-react";
+import { Ellipsis, MessageCircleHeart, X } from "lucide-react";
 import { Logo } from "./logo";
 import { ThemeToggle } from "./theme-toggle";
 import { InstallButton } from "./install-app";
@@ -134,11 +134,11 @@ export function AppShell({ children, user }: { children: ReactNode; user: ShellU
                   <Link
                     href={href}
                     aria-current={active ? "page" : undefined}
-                    aria-label="Tutor de Voz"
+                    aria-label="Tutor IA"
                     className="-mt-5 mb-1 flex flex-col items-center gap-0.5"
                   >
                     <span className="flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-[#9b7cf0] to-[#e27fae] text-white shadow-soft ring-4 ring-surface">
-                      <Mic size={26} aria-hidden />
+                      <MessageCircleHeart size={26} aria-hidden />
                     </span>
                     <span className={cx("text-[0.7rem] font-semibold", active ? "text-primary-text" : "text-muted")}>
                       Tutor

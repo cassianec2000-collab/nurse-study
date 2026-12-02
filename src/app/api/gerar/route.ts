@@ -15,6 +15,8 @@ import {
   QUESTION_TYPES,
   diaryPrompt,
   flashcardsPrompt,
+  guidePrompt,
+  parseGuide,
   gradePrompt,
   mindMapPrompt,
   parseDiarySummary,
@@ -28,7 +30,7 @@ import {
   type GenKind,
   type QuestionType,
 } from "@/lib/ai/generate";
-import { addDays, localDateString } from "@/lib/study";
+import { addDays, diffDays, localDateString } from "@/lib/study";
 
 const s = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
@@ -42,6 +44,8 @@ export async function POST(request: NextRequest) {
   const tipo: QuestionType = QUESTION_TYPES.includes(body.tipo as QuestionType) ? (body.tipo as QuestionType) : "multipla";
   const discipline = s(body.discipline, 60) || null;
   const materialId = s(body.materialId, 36) || null;
+  const topic = s(body.topic, 120).replace(/[<>{}]/g, "") || null;
+  const examId = s(body.examId, 36) || null;
 
   // Modo demonstração
   if (!isSupabaseConfigured() || !isAiConfigured()) {
@@ -77,23 +81,55 @@ export async function POST(request: NextRequest) {
       prompt = diaryPrompt(data);
       parse = parseDiarySummary;
       maxTokens = 700;
+    } else if (kind === "roteiro") {
+      let examTitle: string | null = null;
+      let examDiscipline = discipline;
+      let daysLeft: number | null = null;
+      if (examId && /^[0-9a-f-]{36}$/i.test(examId)) {
+        const { data: exam } = await supabase.from("exams").select("title, discipline, exam_date").eq("id", examId).maybeSingle();
+        if (exam) {
+          examTitle = exam.title;
+          examDiscipline = exam.discipline;
+          daysLeft = diffDays(localDateString(), exam.exam_date);
+        }
+      }
+      if (!examTitle && !examDiscipline && !topic) {
+        return NextResponse.json({ error: "Escolha uma prova, uma disciplina ou escreva um tema." }, { status: 400 });
+      }
+      const { data: mats } = examDiscipline
+        ? await supabase.from("materials").select("topic, title").eq("discipline", examDiscipline).limit(30)
+        : { data: [] as { topic: string; title: string }[] };
+      const ctx = await loadContext(supabase, { materialId, discipline: examDiscipline, query: topic ?? examTitle ?? examDiscipline ?? "", maxChars: 5000 });
+      prompt = guidePrompt(
+        { examTitle, discipline: examDiscipline, daysLeft, topics: [...new Set((mats ?? []).map((m) => m.topic || m.title))], topic },
+        ctx.chunks,
+        ctx.label,
+      );
+      parse = parseGuide;
+      maxTokens = 2200;
     } else {
-      const ctx = await loadContext(supabase, { materialId, discipline, query: discipline ?? "", maxChars: kind === "resumo" || kind === "mapa" ? 7000 : 5000 });
-      if ((kind === "resumo" || kind === "mapa") && !ctx.chunks.length) {
-        return NextResponse.json({ error: "Escolha um material com texto para gerar o resumo ou o mapa." }, { status: 400 });
+      const ctx = await loadContext(supabase, {
+        materialId,
+        discipline,
+        query: topic ?? discipline ?? "",
+        maxChars: kind === "resumo" || kind === "mapa" ? 7000 : 5000,
+      });
+      if ((kind === "resumo" || kind === "mapa") && !ctx.chunks.length && !topic) {
+        return NextResponse.json({ error: "Escreva um tema ou escolha um material com texto." }, { status: 400 });
       }
       if (kind === "questoes") {
-        prompt = questionsPrompt(tipo, tipo === "discursiva" ? 3 : 5, discipline, ctx.chunks, ctx.label);
+        prompt = questionsPrompt(tipo, tipo === "discursiva" ? 3 : 5, discipline, ctx.chunks, ctx.label, topic);
         parse = (raw) => parseQuestions(raw, tipo);
         maxTokens = 2200;
       } else if (kind === "flashcards") {
-        prompt = flashcardsPrompt(8, discipline, ctx.chunks, ctx.label);
+        prompt = flashcardsPrompt(8, discipline, ctx.chunks, ctx.label, topic);
         parse = parseFlashcards;
       } else if (kind === "resumo") {
-        prompt = summaryPrompt(ctx.chunks, ctx.label);
+        prompt = summaryPrompt(ctx.chunks, ctx.label, topic);
+        maxTokens = 2000;
         parse = parseSummary;
       } else {
-        prompt = mindMapPrompt(ctx.chunks, ctx.label);
+        prompt = mindMapPrompt(ctx.chunks, ctx.label, topic);
         parse = parseMindMap;
       }
     }

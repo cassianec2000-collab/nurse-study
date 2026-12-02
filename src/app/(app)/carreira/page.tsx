@@ -34,7 +34,7 @@ export default async function CarreiraPage() {
           <p className="mt-2 max-w-lg text-white/85">
             O tutor faz o papel de recrutadora de um hospital, pergunta, escuta suas respostas e te devolve dicas de melhoria.
           </p>
-          <Link href="/tutor?modo=entrevista" className="mt-5 inline-flex min-h-12 items-center gap-2 rounded-2xl bg-white px-5 font-semibold text-[#5b3fb0]">
+          <Link href="/tutor?modo=entrevista&voz=1" className="mt-5 inline-flex min-h-12 items-center gap-2 rounded-2xl bg-white px-5 font-semibold text-[#5b3fb0]">
             <Mic size={18} aria-hidden /> Começar entrevista
           </Link>
         </div>

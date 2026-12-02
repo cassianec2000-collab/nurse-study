@@ -114,6 +114,7 @@ export const SAMPLE_FLASHCARDS = [
 ];
 
 export const TUTOR_MODES = [
+  { id: "livre", label: "Conversa livre", hint: "Pergunte qualquer coisa: explico, resumo, crio flashcards e questões." },
   { id: "simulado", label: "Simulado oral", hint: "Eu pergunto, você responde em voz alta." },
   { id: "explique", label: "Explique-me", hint: "Você pede, eu explico de um jeito simples." },
   { id: "relampago", label: "Revisão relâmpago", hint: "Perguntas rápidas em 5 minutos." },

@@ -5,9 +5,9 @@ import { DISCIPLINES, TUTOR_MODES } from "@/lib/sample-data";
 import { isTtsConfigured } from "@/lib/ai/tts";
 import { isAiConfigured, serverSpeechToText } from "@/lib/ai/config";
 
-export const metadata: Metadata = { title: "Tutor de Voz" };
+export const metadata: Metadata = { title: "Tutor" };
 
-/** ABA 2 — TUTOR DE VOZ */
+/** ABA 2 — TUTOR (chat por texto ou voz) */
 export default async function TutorPage({ searchParams }: PageProps<"/tutor">) {
   const params = await searchParams;
   const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -31,7 +31,8 @@ export default async function TutorPage({ searchParams }: PageProps<"/tutor">) {
       mistakes={data.mistakes}
       initialScope={initialScope}
       naturalVoice={isTtsConfigured()}
-      initialMode={TUTOR_MODES.some((m) => m.id === modo) ? modo! : "simulado"}
+      initialMode={TUTOR_MODES.some((m) => m.id === modo) ? modo! : "livre"}
+      initialVoice={first(params.voz) === "1"}
       focus={tema}
       browserStt={isAiConfigured() && !serverSpeechToText()}
     />

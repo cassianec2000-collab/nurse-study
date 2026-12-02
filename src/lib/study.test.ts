@@ -82,7 +82,7 @@ describe("navegação", () => {
   it("tem as 7 abas", () => {
     expect(NAV_ITEMS.map((i) => i.label)).toEqual([
       "Início",
-      "Tutor de Voz",
+      "Tutor IA",
       "Materiais",
       "Provas",
       "Estágio",

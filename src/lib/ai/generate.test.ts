@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extractJson, parseDiarySummary, parseFlashcards, parseGrade, parseMindMap, parseQuestions, parseSummary, questionsPrompt } from "./generate";
+import { extractJson, parseGuide, summaryPrompt, parseDiarySummary, parseFlashcards, parseGrade, parseMindMap, parseQuestions, parseSummary, questionsPrompt } from "./generate";
 
 describe("conferidores da IA", () => {
   it("lê questões de múltipla escolha e tira a letra das alternativas", () => {
@@ -31,5 +31,19 @@ describe("conferidores da IA", () => {
     const p = questionsPrompt("calculo", 5, "Fundamentos", [{ source: "Apostila", text: "gotejamento" }], "Apostila");
     expect(p).toMatch(/passo a passo/);
     expect(p).toMatch(/Apostila/);
+  });
+});
+
+describe("roteiro e temas", () => {
+  it("lê o roteiro da prova e normaliza a prioridade", () => {
+    const g = parseGuide('{"titulo":"Roteiro: P2","visao_geral":"Foque em antibióticos.","topicos":[{"titulo":"Aminoglicosídeos","prioridade":"Média","o_que_saber":["nefrotoxicidade"],"perguntas":["Por que monitorar a creatinina?"]},{"titulo":"vazio","o_que_saber":[]}],"dicas":["Faça questões"]}');
+    expect(g?.topicos).toHaveLength(1);
+    expect(g?.topicos[0].prioridade).toBe("media");
+    expect(g?.tipo).toBe("roteiro");
+  });
+  it("resumo por tema, sem material", () => {
+    const p = summaryPrompt([], null, "Insuficiência cardíaca");
+    expect(p).toMatch(/TEMA PEDIDO pela estudante: Insuficiência cardíaca/);
+    expect(p).toMatch(/conhecimento geral/);
   });
 });
