@@ -8,18 +8,20 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { AuthForms } from "./auth-forms";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { safeNextPath } from "@/lib/auth-errors";
+import { isGoogleEnabled } from "@/lib/supabase/providers";
 
 export const metadata: Metadata = { title: "Entrar" };
 
 const NOTICES: Record<string, string> = {
   link: "Esse link não funcionou ou expirou. Tente entrar de novo ou peça um novo link.",
   google: "Não consegui abrir o login do Google. Tente de novo em instantes.",
+  "google-desligado": "O login com Google ainda não está ativo. Por enquanto, crie sua conta com e-mail e senha.",
   config: "O login ainda não está ligado (modo demonstração).",
   apagada: "Sua conta e todos os seus dados foram apagados. Sentiremos sua falta! 💜",
 };
 
 export default async function EntrarPage({ searchParams }: PageProps<"/entrar">) {
-  const params = await searchParams;
+  const [params, google] = await Promise.all([searchParams, isGoogleEnabled()]);
   const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   const next = first(params.next) ?? "/";
   const notice = NOTICES[first(params.erro) ?? ""] ?? (first(params.conta) === "apagada" ? NOTICES.apagada : undefined);
@@ -55,7 +57,7 @@ export default async function EntrarPage({ searchParams }: PageProps<"/entrar">)
           <ThemeToggle />
         </div>
         <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10">
-          <AuthForms next={safeNextPath(next)} configured={isSupabaseConfigured()} notice={notice} />
+          <AuthForms next={safeNextPath(next)} configured={isSupabaseConfigured()} notice={notice} google={google} />
 
           <p className="mt-8 text-center text-xs text-muted">
             Ao continuar você concorda com os{" "}

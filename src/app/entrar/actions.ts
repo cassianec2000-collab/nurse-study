@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { safeNextPath, translateAuthError } from "@/lib/auth-errors";
+import { isGoogleEnabled } from "@/lib/supabase/providers";
 import type { ActionState } from "@/lib/actions";
 
 const NOT_CONFIGURED: ActionState = {
@@ -59,6 +60,7 @@ export async function signUp(_prev: ActionState, form: FormData): Promise<Action
 
 export async function signInWithGoogle(form: FormData) {
   if (!isSupabaseConfigured()) redirect("/entrar?erro=config");
+  if (!(await isGoogleEnabled())) redirect("/entrar?erro=google-desligado");
   const supabase = await createClient();
   const next = safeNextPath(val(form, "next"));
   const { data, error } = await supabase.auth.signInWithOAuth({

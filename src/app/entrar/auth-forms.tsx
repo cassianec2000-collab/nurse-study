@@ -22,7 +22,7 @@ function GoogleIcon() {
   );
 }
 
-export function AuthForms({ next, configured, notice }: { next: string; configured: boolean; notice?: string }) {
+export function AuthForms({ next, configured, notice, google }: { next: string; configured: boolean; notice?: string; google: boolean }) {
   const [tab, setTab] = useState<Tab>("entrar");
   const [loginState, loginAction] = useActionState(signIn, null);
   const [signupState, signupAction] = useActionState(signUp, null);
@@ -51,7 +51,7 @@ export function AuthForms({ next, configured, notice }: { next: string; configur
         </div>
       )}
 
-      {tab !== "senha" && (
+      {tab !== "senha" && google && (
         <>
           <form action={signInWithGoogle}>
             <input type="hidden" name="next" value={next} />
