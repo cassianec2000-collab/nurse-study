@@ -127,8 +127,46 @@ export async function deleteMyAccount(_prev: ActionState, form: FormData): Promi
   }
   const a = await authed();
   if (!a) return { ok: false, message: "Entre na sua conta." };
+  // Primeiro apaga os arquivos enviados (o banco não apaga arquivos sozinho)
+  const { data: files } = await a.supabase.from("materials").select("storage_path");
+  const paths = (files ?? []).map((f) => f.storage_path);
+  for (let i = 0; i < paths.length; i += 100) await a.supabase.storage.from("materiais").remove(paths.slice(i, i + 100));
   const { error } = await a.supabase.rpc("delete_my_account");
   if (error) return { ok: false, message: "Não consegui apagar agora. Tente de novo ou fale com a administradora." };
   await a.supabase.auth.signOut();
   redirect("/entrar?conta=apagada");
+}
+
+/* ---------- Materiais ---------- */
+export async function updateMaterial(_prev: ActionState, form: FormData): Promise<ActionState> {
+  if (!isSupabaseConfigured()) return DEMO_MSG;
+  const id = text(form, "id", 36);
+  const title = text(form, "title", 120);
+  const discipline = text(form, "discipline", 60);
+  const topic = text(form, "topic", 80);
+  if (!title || !discipline) return { ok: false, message: "Preencha o título e a disciplina." };
+  const a = await authed();
+  if (!a) return { ok: false, message: "Entre na sua conta." };
+  const { error } = await a.supabase.from("materials").update({ title, discipline, topic }).eq("id", id);
+  if (error) return { ok: false, message: "Não consegui salvar. Tente de novo." };
+  revalidatePath("/materiais", "layout");
+  return { ok: true, message: "Material atualizado!" };
+}
+
+export async function deleteMaterial(id: string): Promise<ActionState> {
+  if (!isSupabaseConfigured()) return DEMO_MSG;
+  const a = await authed();
+  if (!a) return { ok: false, message: "Entre na sua conta." };
+  const { data } = await a.supabase.from("materials").select("storage_path").eq("id", id).maybeSingle();
+  if (!data) return { ok: false, message: "Material não encontrado." };
+  await a.supabase.storage.from("materiais").remove([data.storage_path]);
+  await a.supabase.from("materials").delete().eq("id", id);
+  revalidatePath("/materiais", "layout");
+  redirect("/materiais");
+}
+
+/** Depois de um envio feito pelo navegador, atualiza as telas */
+export async function refreshMaterials() {
+  revalidatePath("/materiais", "layout");
+  revalidatePath("/");
 }

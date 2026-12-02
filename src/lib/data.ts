@@ -10,7 +10,7 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "./supabase/server";
 import { isSupabaseConfigured } from "./supabase/config";
-import { SAMPLE_USER, WEEK_HOURS } from "./sample-data";
+import { MATERIALS, SAMPLE_USER, WEEK_HOURS } from "./sample-data";
 import { addDays, computeStreak, diffDays, localDateString, minutesOn, weekMinutes } from "./study";
 
 export type Viewer = {
@@ -142,4 +142,89 @@ export const getDiaryEntries = cache(async (): Promise<DiaryEntry[]> => {
     .order("created_at", { ascending: false })
     .limit(10);
   return data ?? [];
+});
+
+/* ============================ MATERIAIS ============================ */
+
+export type MaterialRow = {
+  id: string;
+  title: string;
+  kind: "pdf" | "foto" | "slides" | "documento" | "texto";
+  discipline: string;
+  topic: string;
+  size_bytes: number;
+  page_count: number;
+  ocr_pages: number;
+  text_chars: number;
+  created_at: string;
+};
+export type MaterialFull = MaterialRow & { text_content: string; storage_path: string };
+
+const MATERIAL_COLUMNS = "id, title, kind, discipline, topic, size_bytes, page_count, ocr_pages, text_chars, created_at";
+
+function demoMaterials(): MaterialFull[] {
+  const kindMap = { pdf: "pdf", foto: "foto", slides: "slides", texto: "texto" } as const;
+  return MATERIALS.map((m, i) => ({
+    id: `demo-${m.id}`,
+    title: m.title,
+    kind: kindMap[m.kind],
+    discipline: m.discipline,
+    topic: m.topic,
+    size_bytes: (i + 1) * 900_000,
+    page_count: m.pages,
+    ocr_pages: m.kind === "foto" ? m.pages : 0,
+    text_chars: m.status === "erro" ? 0 : 12_000,
+    created_at: new Date(Date.now() - i * 86_400_000).toISOString(),
+    storage_path: "",
+    text_content:
+      m.status === "erro"
+        ? ""
+        : "[Página 1]\nEste é um texto de exemplo. Quando o login estiver ligado, aqui aparece o texto lido do seu arquivo, que o tutor vai usar para conversar com você sobre ele.",
+  }));
+}
+
+/** Lista os materiais, com filtro por disciplina e busca por palavras */
+export const listMaterials = cache(async (opts: { discipline?: string; q?: string } = {}): Promise<MaterialRow[]> => {
+  const viewer = await getViewer();
+  if (viewer.demo) {
+    const q = opts.q?.toLowerCase();
+    return demoMaterials().filter(
+      (m) => (!opts.discipline || m.discipline === opts.discipline) && (!q || (m.title + m.topic).toLowerCase().includes(q)),
+    );
+  }
+  const supabase = await createClient();
+  let query = supabase.from("materials").select(MATERIAL_COLUMNS).order("created_at", { ascending: false }).limit(200);
+  if (opts.discipline) query = query.eq("discipline", opts.discipline);
+  if (opts.q) query = query.textSearch("search", opts.q, { type: "websearch", config: "portuguese" });
+  const { data } = await query;
+  return (data ?? []) as MaterialRow[];
+});
+
+/** Quantos materiais por disciplina e quanto espaço já foi usado */
+export const getMaterialStats = cache(async () => {
+  const viewer = await getViewer();
+  let rows: { discipline: string; size_bytes: number }[];
+  if (viewer.demo) rows = demoMaterials();
+  else {
+    const supabase = await createClient();
+    const { data } = await supabase.from("materials").select("discipline, size_bytes");
+    rows = data ?? [];
+  }
+  const byDiscipline: Record<string, number> = {};
+  for (const r of rows) byDiscipline[r.discipline] = (byDiscipline[r.discipline] ?? 0) + 1;
+  return { byDiscipline, usedBytes: rows.reduce((s, r) => s + r.size_bytes, 0), total: rows.length };
+});
+
+/** Um material completo (com o texto lido) */
+export const getMaterial = cache(async (id: string): Promise<MaterialFull | null> => {
+  const viewer = await getViewer();
+  if (viewer.demo) return demoMaterials().find((m) => m.id === id) ?? null;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("materials")
+    .select(MATERIAL_COLUMNS + ", text_content, storage_path")
+    .eq("id", id)
+    .maybeSingle();
+  return (data as MaterialFull | null) ?? null;
 });

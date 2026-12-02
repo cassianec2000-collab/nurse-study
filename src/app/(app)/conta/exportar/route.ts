@@ -14,11 +14,12 @@ export async function GET() {
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return NextResponse.json({ erro: "Entre na sua conta." }, { status: 401 });
 
-  const [profile, sessions, exams, diary] = await Promise.all([
+  const [profile, sessions, exams, diary, materials] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", auth.user.id).maybeSingle(),
     supabase.from("study_sessions").select("study_date, minutes, kind, created_at").order("study_date"),
     supabase.from("exams").select("title, discipline, exam_date, created_at").order("exam_date"),
     supabase.from("diary_entries").select("entry_date, sector, content, created_at").order("entry_date"),
+    supabase.from("materials").select("title, kind, discipline, topic, size_bytes, page_count, created_at, text_content").order("created_at"),
   ]);
 
   const body = {
@@ -28,6 +29,7 @@ export async function GET() {
     tempo_de_estudo: sessions.data ?? [],
     provas: exams.data ?? [],
     diario_de_estagio: diary.data ?? [],
+    materiais: materials.data ?? [], // o texto lido de cada arquivo; os arquivos originais podem ser baixados no app
   };
   return new NextResponse(JSON.stringify(body, null, 2), {
     headers: {

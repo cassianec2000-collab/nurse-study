@@ -61,7 +61,7 @@ export default async function ContaPage() {
             <Trash2 size={18} aria-hidden /> Apagar minha conta
           </summary>
           <p className="my-3 text-sm text-muted">
-            Isto apaga para sempre seu perfil, tempo de estudo, provas e diário. Não dá para desfazer.
+            Isto apaga para sempre seu perfil, tempo de estudo, provas, diário e materiais enviados. Não dá para desfazer.
           </p>
           <DeleteAccountForm />
         </details>
