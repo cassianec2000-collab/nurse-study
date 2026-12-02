@@ -104,8 +104,8 @@ export async function updateProfile(_prev: ActionState, form: FormData): Promise
   if (!a) return { ok: false, message: "Entre na sua conta." };
   const { error } = await a.supabase
     .from("profiles")
-    .update({ full_name: fullName, semester, daily_goal_minutes: goal })
-    .eq("id", a.user.id);
+    // "upsert" = atualiza o perfil, ou cria se ainda não existir
+    .upsert({ id: a.user.id, full_name: fullName, semester, daily_goal_minutes: goal });
   if (error) return { ok: false, message: "Não consegui salvar. Tente de novo." };
   revalidatePath("/", "layout");
   return { ok: true, message: "Perfil atualizado!" };

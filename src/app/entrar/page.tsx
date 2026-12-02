@@ -27,9 +27,9 @@ export default async function EntrarPage({ searchParams }: PageProps<"/entrar">)
   const notice = NOTICES[first(params.erro) ?? ""] ?? (first(params.conta) === "apagada" ? NOTICES.apagada : undefined);
 
   return (
-    <div className="grid min-h-dvh lg:grid-cols-2">
+    <div className="grid min-h-dvh md:grid-cols-[0.9fr_1.1fr]">
       {/* Lado ilustrado (computador) */}
-      <aside className="relative hidden overflow-hidden bg-gradient-to-br from-[#5b3fb0] via-[#8b6fe0] to-[#e9a3c6] p-12 text-white lg:flex lg:flex-col lg:justify-between">
+      <aside className="relative hidden overflow-hidden bg-gradient-to-br from-[#5b3fb0] via-[#8b6fe0] to-[#e9a3c6] p-10 text-white md:flex md:flex-col md:justify-between lg:p-12">
         <div className="absolute -left-20 bottom-10 h-72 w-72 rounded-full bg-white/10" aria-hidden />
         <div className="absolute right-10 top-24 h-40 w-40 rounded-full bg-[#7fe0d0]/30 blur-2xl" aria-hidden />
         <span className="relative w-fit rounded-3xl bg-white/90 px-4 py-3">
@@ -50,13 +50,13 @@ export default async function EntrarPage({ searchParams }: PageProps<"/entrar">)
 
       {/* Formulário */}
       <main className="flex flex-col px-5 py-6 sm:px-10">
-        <div className="flex items-center justify-between lg:justify-end">
-          <span className="lg:hidden">
+        <div className="flex items-center justify-between md:justify-end">
+          <span className="md:hidden">
             <Logo compact />
           </span>
           <ThemeToggle />
         </div>
-        <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10">
+        <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-10">
           <AuthForms next={safeNextPath(next)} configured={isSupabaseConfigured()} notice={notice} google={google} />
 
           <p className="mt-8 text-center text-xs text-muted">

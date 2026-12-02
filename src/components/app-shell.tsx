@@ -12,6 +12,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Ellipsis, Mic, X } from "lucide-react";
 import { Logo } from "./logo";
 import { ThemeToggle } from "./theme-toggle";
+import { InstallButton } from "./install-app";
 import { cx } from "./ui";
 import { MOBILE_PRIMARY, NAV_ITEMS, isActive } from "@/lib/navigation";
 
@@ -80,6 +81,7 @@ export function AppShell({ children, user }: { children: ReactNode; user: ShellU
           </ul>
         </nav>
         <div className="space-y-3">
+          <InstallButton />
           <ThemeToggle withLabel />
           <Link
             href="/conta"
@@ -112,7 +114,7 @@ export function AppShell({ children, user }: { children: ReactNode; user: ShellU
             Modo demonstração: dados de exemplo. Nada é salvo até o login ser ligado.
           </p>
         )}
-        <main id="conteudo" className="mx-auto w-full max-w-5xl flex-1 px-4 pb-32 pt-6 sm:px-6 lg:px-10 lg:pb-12 lg:pt-10">
+        <main id="conteudo" className="mx-auto w-full max-w-6xl flex-1 px-4 pb-36 pt-6 sm:px-8 lg:px-10 lg:pb-12 lg:pt-10">
           {children}
         </main>
       </div>
@@ -222,6 +224,7 @@ export function AppShell({ children, user }: { children: ReactNode; user: ShellU
                 </Link>
               </li>
             </ul>
+            <InstallButton className="mt-3" />
           </div>
         </div>
       )}

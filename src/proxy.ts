@@ -7,5 +7,5 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   // Não roda para arquivos estáticos (imagens, ícones, manifesto)
-  matcher: ["/((?!_next/static|_next/image|icons/|ocr/|favicon.ico|icon.png|apple-icon.png|manifest.webmanifest).*)"],
+  matcher: ["/((?!_next/static|_next/image|icons/|ocr/|favicon.ico|icon.png|apple-icon.png|manifest.webmanifest|sw.js|offline.html).*)"],
 };

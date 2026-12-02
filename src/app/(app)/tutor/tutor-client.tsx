@@ -11,7 +11,7 @@ import { Card, Disclaimer, ErrorNote, Pill, btn, cx } from "@/components/ui";
 import { LogoMark } from "@/components/logo";
 import { TUTOR_MODES } from "@/lib/sample-data";
 import { logStudy, resolveMistake } from "@/lib/actions";
-import { canRecord, canSpeak, speak, startRecording, stopSpeaking, MAX_RECORD_SECONDS } from "@/lib/voice";
+import { canRecord, canSpeak, speak, startRecording, stopSpeaking, unlockAudio, MAX_RECORD_SECONDS } from "@/lib/voice";
 import type { Mistake } from "@/lib/data";
 
 type Status = "parado" | "ouvindo" | "transcrevendo" | "pensando" | "falando";
@@ -59,7 +59,9 @@ export function TutorClient({
   materials,
   mistakes: initialMistakes,
   initialScope,
+  naturalVoice,
 }: {
+  naturalVoice: boolean;
   studentInitial: string;
   materials: { id: string; title: string; discipline: string }[];
   mistakes: Mistake[];
@@ -127,9 +129,9 @@ export function TutorClient({
       const reply: Message = { id: crypto.randomUUID(), from: "tutor", text: data.text, source: data.source, sourceName: data.sourceName };
       setMessages((m) => [...m, reply]);
       if (data.mistake) setMistakes((list) => (list.some((x) => x.topic === data.mistake) ? list : [{ id: crypto.randomUUID(), topic: data.mistake }, ...list].slice(0, 8)));
-      if (!mutedRef.current && canSpeak()) {
+      if (!mutedRef.current && (naturalVoice || canSpeak())) {
         setStatus("falando");
-        await speak(reply.text);
+        await speak(reply.text, naturalVoice);
       }
       setStatus("parado");
     } catch (e) {
@@ -139,6 +141,7 @@ export function TutorClient({
   }
 
   function begin() {
+    unlockAudio();
     sessionStart.current = now();
     setSavedNote(null);
     askTutor([]);
@@ -147,6 +150,7 @@ export function TutorClient({
   function sendStudent(text: string) {
     const clean = text.trim();
     if (!clean) return;
+    unlockAudio();
     if (!sessionStart.current) sessionStart.current = now();
     const next = [...messages, { id: crypto.randomUUID(), from: "student" as const, text: clean }];
     setMessages(next);
@@ -155,6 +159,7 @@ export function TutorClient({
 
   async function onMic() {
     setError(null);
+    unlockAudio();
     if (status === "falando") {
       stopSpeaking();
       setStatus("parado");

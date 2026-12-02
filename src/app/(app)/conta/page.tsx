@@ -7,6 +7,7 @@ import { Download, LogOut, ShieldCheck, Trash2, UserRound } from "lucide-react";
 import { Card, PageHeader, btn } from "@/components/ui";
 import { DeleteAccountForm, PasswordForm, ProfileForm } from "@/components/account-forms";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { InstallButton } from "@/components/install-app";
 import { getViewer } from "@/lib/data";
 import { signOut } from "@/lib/actions";
 
@@ -25,8 +26,11 @@ export default async function ContaPage() {
         </Card>
         <div className="space-y-5">
           <Card>
-            <h2 className="mb-4 font-display text-xl font-semibold">Aparência</h2>
-            <ThemeToggle withLabel />
+            <h2 className="mb-4 font-display text-xl font-semibold">Aparência e app</h2>
+            <div className="space-y-3">
+              <ThemeToggle withLabel />
+              <InstallButton />
+            </div>
           </Card>
           <Card>
             <h2 className="mb-4 font-display text-xl font-semibold">Trocar senha</h2>

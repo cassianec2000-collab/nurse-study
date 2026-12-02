@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Fraunces, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
+import { PwaSetup } from "@/components/pwa-setup";
 
 // Tipografia: Fraunces (títulos elegantes) + Plus Jakarta Sans (texto, muito legível)
 const title = Fraunces({ variable: "--font-title", subsets: ["latin"], weight: ["500", "600", "700"] });
@@ -29,7 +30,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body className="min-h-dvh font-sans">{children}</body>
+      <body className="min-h-dvh font-sans">
+        <PwaSetup />
+        {children}
+      </body>
     </html>
   );
 }

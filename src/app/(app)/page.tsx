@@ -9,6 +9,8 @@ import { ArrowRight, BookOpenText, CalendarDays, CalendarPlus, Flame, Layers, Li
 import { Card, Disclaimer, IconBadge, Pill, PreviewPill, ProgressRing, SectionTitle, btn, cx } from "@/components/ui";
 import { GreetingText } from "@/components/greeting-text";
 import { QuickLog } from "@/components/quick-log";
+import { WelcomeForm } from "@/components/welcome-form";
+import { InstallCard } from "@/components/install-app";
 import { MATERIALS, NEXT_EXAM, SAMPLE_USER } from "@/lib/sample-data";
 import { getStudyOverview, getUpcomingExams, getViewer } from "@/lib/data";
 import { formatMinutes, goalPercent } from "@/lib/study";
@@ -28,6 +30,9 @@ export default async function HomePage() {
 
   return (
     <div className="rise">
+      {/* Boas-vindas para quem acabou de chegar */}
+      {viewer.needsOnboarding && <WelcomeForm name={viewer.name === "Estudante" ? "" : viewer.name} semester={viewer.semester} />}
+
       {/* Saudação + microfone */}
       <section className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-[#7a5bd6] via-[#9b7cf0] to-[#e9a3c6] p-6 text-white shadow-soft sm:p-8">
         <div className="absolute -right-10 -top-10 h-48 w-48 rounded-full bg-white/15" aria-hidden />
@@ -132,6 +137,9 @@ export default async function HomePage() {
           </Link>
         </Card>
       </div>
+
+      {/* Instalar o app no celular */}
+      <InstallCard />
 
       {/* Próxima prova */}
       <SectionTitle

@@ -37,8 +37,52 @@ export function canSpeak(): boolean {
 
 let speaking = false;
 
-/** Fala o texto, frase por frase. Resolve quando termina (ou se for interrompido). */
-export async function speak(text: string): Promise<void> {
+/* ---- Voz natural (nuvem) ---- */
+let audioEl: HTMLAudioElement | null = null;
+const SILENCE = "data:audio/mp3;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU4Ljc2LjEwMAAAAAAAAAAAAAAA//tQxAADB8AhSmxhIIEVCSiJrDCQBTcu3UrAIwUdkRgQbFAZC1CQEwTJ9mjRvBA4UOLD8nKVOWfh+UlK3z/177OXrfOdKl7pyn3Xf//WreyTRUoAWgBgkOAGbZHBgG1OF6zM82DWbZaUmMBptgQhGjsyYqc9ae9XFz280948NMBWInljyzsNRFLPWdnZGWrddDsjK1unuSrVN9jJsK8KuQtQCtMBjCEtImISdNKJOopIpBFpNSMbIHCSRpRR5iakjTiyzLhchUUBwCgyKiweBv/7UsQbg8isVNoMPMjAAAA0gAAABEVFGmgqK////9bP/6XCykxBTUUzLjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq";
+
+/** Chamar dentro de um toque da pessoa: libera o som no iPhone/Android para tocar depois */
+export function unlockAudio() {
+  if (typeof window === "undefined") return;
+  if (!audioEl) audioEl = new Audio();
+  if (!audioEl.paused) return; // já está tocando: já foi liberado
+  audioEl.src = SILENCE;
+  audioEl.play().catch(() => {});
+}
+
+/** Tenta tocar a voz natural do servidor. Devolve false se não estiver disponível. */
+async function speakNatural(text: string): Promise<boolean> {
+  try {
+    const res = await fetch("/api/falar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+    if (res.status !== 200) return false;
+    const url = URL.createObjectURL(await res.blob());
+    if (!audioEl) audioEl = new Audio();
+    const el = audioEl;
+    await new Promise<void>((resolve) => {
+      el.onended = el.onerror = el.onpause = el.onabort = () => resolve();
+      el.src = url;
+      el.play().catch(() => resolve());
+    });
+    URL.revokeObjectURL(url);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Fala o texto: voz natural se disponível; senão, a voz do celular. */
+export async function speak(text: string, natural = false): Promise<void> {
+  speaking = true;
+  if (natural && (await speakNatural(text))) {
+    speaking = false;
+    return;
+  }
+  if (!speaking) return; // interrompida enquanto carregava
+  await speakDevice(text);
+}
+
+/** Fala com a voz instalada no celular, frase por frase. */
+async function speakDevice(text: string): Promise<void> {
   if (!canSpeak()) return;
   const voice = await getVoice();
   window.speechSynthesis.cancel();
@@ -61,6 +105,7 @@ export async function speak(text: string): Promise<void> {
 
 export function stopSpeaking() {
   speaking = false;
+  if (audioEl && !audioEl.paused) audioEl.pause();
   if (canSpeak()) window.speechSynthesis.cancel();
 }
 

@@ -21,6 +21,8 @@ export type Viewer = {
   semester: number | null;
   dailyGoalMinutes: number;
   demo: boolean;
+  /** true quando ainda não escolheu o nome/semestre (mostra as boas-vindas) */
+  needsOnboarding: boolean;
 };
 
 export type StudySession = { study_date: string; minutes: number };
@@ -35,6 +37,7 @@ const DEMO_VIEWER: Viewer = {
   semester: SAMPLE_USER.semester,
   dailyGoalMinutes: SAMPLE_USER.goalMinutes,
   demo: true,
+  needsOnboarding: false,
 };
 
 /** Quem está usando o app agora. Manda para /entrar se ninguém estiver logado. */
@@ -51,7 +54,8 @@ export const getViewer = cache(async (): Promise<Viewer> => {
     .eq("id", auth.user.id)
     .maybeSingle();
 
-  const name = profile?.full_name || auth.user.email?.split("@")[0] || "Estudante";
+  const metaName = String(auth.user.user_metadata?.full_name ?? auth.user.user_metadata?.name ?? "").trim();
+  const name = profile?.full_name || metaName || "Estudante";
   return {
     id: auth.user.id,
     name,
@@ -60,6 +64,7 @@ export const getViewer = cache(async (): Promise<Viewer> => {
     semester: profile?.semester ?? null,
     dailyGoalMinutes: profile?.daily_goal_minutes ?? 60,
     demo: false,
+    needsOnboarding: !profile?.full_name || !profile?.semester,
   };
 });
 

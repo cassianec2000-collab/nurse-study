@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { TutorClient } from "./tutor-client";
 import { getTutorData, getViewer } from "@/lib/data";
 import { DISCIPLINES } from "@/lib/sample-data";
+import { isTtsConfigured } from "@/lib/ai/tts";
 
 export const metadata: Metadata = { title: "Tutor de Voz" };
 
@@ -26,6 +27,7 @@ export default async function TutorPage({ searchParams }: PageProps<"/tutor">) {
       materials={data.materials}
       mistakes={data.mistakes}
       initialScope={initialScope}
+      naturalVoice={isTtsConfigured()}
     />
   );
 }
