@@ -1,0 +1,151 @@
+@import "tailwindcss";
+
+/*
+  MY PICADINHA — cores do app
+  Para mudar uma cor no app inteiro, mude só aqui.
+  Verde-água + lilás + branco, com modo escuro automático (segue o celular).
+*/
+:root {
+  --bg: #f6fbfa;
+  --surface: #ffffff;
+  --surface-2: #eef8f6;
+  --border: #dcefeb;
+  --text: #24324a;
+  --muted: #667389;
+
+  --aqua: #3fb8a6; /* verde-água (botões) */
+  --aqua-strong: #1f8a7b;
+  --aqua-soft: #d8f3ee;
+  --lilac: #9b7fe0; /* lilás */
+  --lilac-strong: #6f52c2;
+  --lilac-soft: #ece5fb;
+  --on-accent: #ffffff;
+
+  --mint: #dcf5e6;
+  --mint-strong: #1f7f4f;
+  --sun: #fdf1cc;
+  --sun-strong: #8a6100;
+  --peach: #ffe3d3;
+  --peach-strong: #b2501b;
+  --rose: #fde2ea;
+  --rose-strong: #b23a62;
+
+  --shadow: 0 1px 2px rgb(40 90 90 / 0.05), 0 10px 28px -12px rgb(60 70 140 / 0.22);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #11181f;
+    --surface: #1a232c;
+    --surface-2: #212d37;
+    --border: #2c3a46;
+    --text: #eef4f6;
+    --muted: #a3b0bf;
+
+    --aqua: #5fd3c0;
+    --aqua-strong: #8be6d7;
+    --aqua-soft: #19393a;
+    --lilac: #b9a2f5;
+    --lilac-strong: #cdbcff;
+    --lilac-soft: #2c2645;
+    --on-accent: #0f1a1c;
+
+    --mint: #173826;
+    --mint-strong: #84e0aa;
+    --sun: #3a3015;
+    --sun-strong: #f3cf6b;
+    --peach: #3d2619;
+    --peach-strong: #ffb48b;
+    --rose: #3d1e2a;
+    --rose-strong: #ff9fbe;
+
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 10px 28px -12px rgb(0 0 0 / 0.6);
+    color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--border);
+  --color-ink: var(--text);
+  --color-muted: var(--muted);
+  --color-aqua: var(--aqua);
+  --color-aqua-strong: var(--aqua-strong);
+  --color-aqua-soft: var(--aqua-soft);
+  --color-lilac: var(--lilac);
+  --color-lilac-strong: var(--lilac-strong);
+  --color-lilac-soft: var(--lilac-soft);
+  --color-on-accent: var(--on-accent);
+  --color-mint: var(--mint);
+  --color-mint-strong: var(--mint-strong);
+  --color-sun: var(--sun);
+  --color-sun-strong: var(--sun-strong);
+  --color-peach: var(--peach);
+  --color-peach-strong: var(--peach-strong);
+  --color-rose: var(--rose);
+  --color-rose-strong: var(--rose-strong);
+  --font-sans: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --shadow-soft: var(--shadow);
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+body {
+  background: var(--bg);
+  color: var(--text);
+  overscroll-behavior-y: none;
+}
+
+/* Botões e toques: resposta suave ao apertar */
+.press {
+  transition: transform 0.12s ease, filter 0.12s ease, background-color 0.15s ease;
+}
+.press:active {
+  transform: scale(0.97);
+  filter: brightness(0.96);
+}
+
+:focus-visible {
+  outline: 3px solid var(--lilac);
+  outline-offset: 2px;
+}
+
+input,
+select,
+textarea {
+  font-size: 16px; /* evita o zoom automático do iPhone */
+}
+
+@keyframes pop {
+  0% { transform: scale(0.6); opacity: 0; }
+  60% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); }
+}
+.pop { animation: pop 0.45s ease-out both; }
+
+@keyframes slide-up {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+.sheet { animation: slide-up 0.25s ease-out both; }
+
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.fade-in { animation: fade-in 0.3s ease-out both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pop, .sheet, .fade-in { animation: none; }
+  .press { transition: none; }
+}
+
+.safe-bottom { padding-bottom: max(0.5rem, env(safe-area-inset-bottom)); }
+.safe-top { padding-top: env(safe-area-inset-top); }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }

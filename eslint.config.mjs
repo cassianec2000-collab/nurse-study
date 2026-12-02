@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Arquivos do OCR copiados de node_modules
     "public/ocr/**",
+    // Outro app, com configuração própria
+    "my-picadinha/**",
   ]),
 ]);
 
