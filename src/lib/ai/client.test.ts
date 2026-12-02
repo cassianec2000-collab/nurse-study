@@ -68,3 +68,14 @@ describe("Gemini", () => {
     process.env.AI_API_KEY = "chave-de-teste-123";
   });
 });
+
+describe("chave colada com espaços", () => {
+  it("limpa espaços, aspas e quebras de linha e reconhece o Gemini", async () => {
+    vi.resetModules();
+    process.env.AI_API_KEY = '  "AIzaChaveComEspaco123456"\n';
+    const cfg = await import("./config");
+    expect(cfg.AI.apiKey).toBe("AIzaChaveComEspaco123456");
+    expect(cfg.AI.provider).toBe("gemini");
+    process.env.AI_API_KEY = "chave-de-teste-123";
+  });
+});

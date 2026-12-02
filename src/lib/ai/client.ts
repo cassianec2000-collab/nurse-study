@@ -16,11 +16,12 @@ export class AiError extends Error {
 }
 
 /** Mensagem amigável para cada tipo de erro do serviço de IA */
-function friendly(status: number): string {
+function friendly(status: number, detail = ""): string {
+  const extra = detail ? ` (${AI.provider} ${status}: ${detail.slice(0, 160)})` : ` (${AI.provider} ${status})`;
   if (status === 429) return "A IA gratuita está muito ocupada agora. Espere 1 minutinho e tente de novo.";
-  if (status === 401 || status === 403) return "A chave da IA não foi aceita. Avise a administradora do app.";
-  if (status === 404 || status === 400) return "O modelo de IA configurado não está disponível. Avise a administradora do app.";
-  return "A IA não respondeu agora. Tente de novo em instantes.";
+  if (status === 401 || status === 403) return `A chave da IA não foi aceita. Confira AI_API_KEY na Vercel.${extra}`;
+  if (status === 404 || status === 400) return `O modelo de IA configurado não está disponível.${extra}`;
+  return `A IA não respondeu agora. Tente de novo em instantes.${extra}`;
 }
 
 export async function chatCompletion(
@@ -38,6 +39,7 @@ export async function chatCompletion(
     });
 
   let lastStatus = 500;
+  let lastDetail = "";
   // Tenta cada modelo da lista (se o Google aposentar um, usa o próximo)
   for (const model of AI.models) {
     const body: Record<string, unknown> = {
@@ -65,9 +67,22 @@ export async function chatCompletion(
       return data.choices?.[0]?.message?.content ?? "";
     }
     lastStatus = res.status;
+    lastDetail = await errorDetail(res);
     if (res.status !== 404 && res.status !== 400) break; // só troca de modelo se ele não existir
   }
-  throw new AiError(friendly(lastStatus), lastStatus);
+  throw new AiError(friendly(lastStatus, lastDetail), lastStatus);
+}
+
+/** Lê a explicação do erro que o serviço de IA devolveu (sem expor a chave) */
+async function errorDetail(res: Response): Promise<string> {
+  try {
+    const body = (await res.json()) as unknown;
+    const first = Array.isArray(body) ? body[0] : body;
+    const msg = (first as { error?: { message?: string } })?.error?.message ?? "";
+    return msg.replace(/AIza[\w-]+|gsk_[\w-]+/g, "[chave]");
+  } catch {
+    return "";
+  }
 }
 
 /** Voz → texto (Whisper). Recebe o áudio gravado no celular. */
@@ -84,7 +99,7 @@ export async function transcribe(audio: Blob, fileName: string): Promise<string>
     body: form,
     signal: AbortSignal.timeout(30_000),
   });
-  if (!res.ok) throw new AiError(friendly(res.status), res.status);
+  if (!res.ok) throw new AiError(friendly(res.status, await errorDetail(res)), res.status);
   const data = (await res.json()) as { text?: string };
   return (data.text ?? "").trim();
 }

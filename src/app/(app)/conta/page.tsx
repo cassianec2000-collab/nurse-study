@@ -3,7 +3,7 @@
  */
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Download, LogOut, ShieldCheck, Trash2, UserRound } from "lucide-react";
+import { Download, LogOut, ShieldCheck, Stethoscope, Trash2, UserRound } from "lucide-react";
 import { Card, PageHeader, btn } from "@/components/ui";
 import { DeleteAccountForm, PasswordForm, ProfileForm } from "@/components/account-forms";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -54,6 +54,9 @@ export default async function ContaPage() {
           <a href="/conta/exportar" className={btn.soft}>
             <Download size={18} aria-hidden /> Baixar meus dados
           </a>
+          <Link href="/conta/diagnostico" className={btn.ghost}>
+            <Stethoscope size={18} aria-hidden /> Diagnóstico do app
+          </Link>
           <form action={signOut}>
             <button type="submit" className={btn.ghost}>
               <LogOut size={18} aria-hidden /> Sair da conta

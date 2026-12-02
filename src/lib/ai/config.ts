@@ -13,13 +13,14 @@
  */
 import "server-only";
 
-const apiKey = process.env.AI_API_KEY ?? "";
+// .trim() e a limpeza tiram espaços, aspas e quebras de linha coladas sem querer junto com a chave
+const apiKey = (process.env.AI_API_KEY ?? "").trim().replace(/^["'\s]+|["'\s]+$/g, "");
 
 export type AiProvider = "gemini" | "groq" | "outro";
 
 function detectProvider(): AiProvider {
   const base = process.env.AI_BASE_URL ?? "";
-  if (base.includes("generativelanguage.googleapis.com") || (!base && apiKey.startsWith("AIza"))) return "gemini";
+  if (base.includes("generativelanguage.googleapis.com") || (!base && apiKey.includes("AIza"))) return "gemini";
   if (base.includes("groq.com") || !base) return "groq";
   return "outro";
 }

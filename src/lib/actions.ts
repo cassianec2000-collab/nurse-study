@@ -8,6 +8,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "./supabase/server";
 import { isSupabaseConfigured } from "./supabase/config";
 import { localDateString } from "./study";
+import { friendlyDbError } from "./db-errors";
 import { buildStudyPlan } from "./planner";
 import { review, type Grade } from "./srs";
 
@@ -45,7 +46,7 @@ export async function logStudy(minutes: number, kind: (typeof KINDS)[number] = "
   const { error } = await a.supabase
     .from("study_sessions")
     .insert({ user_id: a.user.id, minutes, kind, study_date: localDateString() });
-  if (error) return { ok: false, message: "Não consegui salvar agora. Tente de novo." };
+  if (error) return { ok: false, message: friendlyDbError(error.message, "Não consegui salvar o tempo.") };
   revalidatePath("/", "layout");
   return { ok: true, message: `+${minutes} min registrados. Mandou bem! 💜` };
 }
@@ -67,15 +68,20 @@ export async function addExam(_prev: ActionState, form: FormData): Promise<Actio
     .insert({ user_id: a.user.id, title, discipline, exam_date: examDate })
     .select("id")
     .single();
-  if (error || !exam) return { ok: false, message: "Não consegui salvar a prova. Tente de novo." };
+  if (error || !exam) return { ok: false, message: friendlyDbError(error?.message, "Não consegui salvar a prova.") };
 
   // Cronograma automático: usa os temas dos seus materiais desta disciplina
   const { data: mats } = await a.supabase.from("materials").select("topic, title").eq("discipline", discipline).limit(30);
   const topics = (mats ?? []).map((m) => m.topic || m.title);
   const plan = buildStudyPlan({ today: localDateString(), examDate, discipline, topics });
-  if (plan.length) await a.supabase.from("exam_tasks").insert(plan.map((t) => ({ ...t, user_id: a.user.id, exam_id: exam.id })));
+  let planError: string | null = null;
+  if (plan.length) {
+    const r = await a.supabase.from("exam_tasks").insert(plan.map((t) => ({ ...t, user_id: a.user.id, exam_id: exam.id })));
+    planError = r.error?.message ?? null;
+  }
 
   revalidatePath("/", "layout");
+  if (planError) return { ok: true, message: `Prova salva, mas não consegui montar o cronograma: ${friendlyDbError(planError, "")}` };
   return { ok: true, message: `Prova salva! Montei um cronograma com ${plan.length} tarefas até o dia da prova. 📅` };
 }
 
@@ -99,7 +105,7 @@ export async function addDiaryEntry(_prev: ActionState, form: FormData): Promise
   const { error } = await a.supabase
     .from("diary_entries")
     .insert({ user_id: a.user.id, content, sector, entry_date: localDateString() });
-  if (error) return { ok: false, message: "Não consegui salvar o registro. Tente de novo." };
+  if (error) return { ok: false, message: friendlyDbError(error.message, "Não consegui salvar o registro.") };
   revalidatePath("/estagio");
   return { ok: true, message: "Registro salvo no seu diário. 📓" };
 }
@@ -119,7 +125,7 @@ export async function updateProfile(_prev: ActionState, form: FormData): Promise
     .from("profiles")
     // "upsert" = atualiza o perfil, ou cria se ainda não existir
     .upsert({ id: a.user.id, full_name: fullName, semester, daily_goal_minutes: goal });
-  if (error) return { ok: false, message: "Não consegui salvar. Tente de novo." };
+  if (error) return { ok: false, message: friendlyDbError(error.message, "Não consegui salvar o perfil.") };
   revalidatePath("/", "layout");
   return { ok: true, message: "Perfil atualizado!" };
 }
@@ -161,7 +167,7 @@ export async function updateMaterial(_prev: ActionState, form: FormData): Promis
   const a = await authed();
   if (!a) return { ok: false, message: "Entre na sua conta." };
   const { error } = await a.supabase.from("materials").update({ title, discipline, topic }).eq("id", id);
-  if (error) return { ok: false, message: "Não consegui salvar. Tente de novo." };
+  if (error) return { ok: false, message: friendlyDbError(error.message, "Não consegui salvar.") };
   revalidatePath("/materiais", "layout");
   return { ok: true, message: "Material atualizado!" };
 }
@@ -199,7 +205,8 @@ export async function toggleTask(id: string, done: boolean): Promise<ActionState
   if (!isSupabaseConfigured()) return DEMO_MSG;
   const a = await authed();
   if (!a) return { ok: false, message: "Entre na sua conta." };
-  await a.supabase.from("exam_tasks").update({ done }).eq("id", id);
+  const { error } = await a.supabase.from("exam_tasks").update({ done }).eq("id", id);
+  if (error) return { ok: false, message: friendlyDbError(error.message) };
   revalidatePath("/", "layout");
   return { ok: true, message: done ? "Tarefa concluída! 💪" : "Tarefa reaberta." };
 }
@@ -213,7 +220,7 @@ export async function saveAttempt(input: { discipline: string; kind: string; que
   if (question.length > 12000) return { ok: false, message: "Questão grande demais." };
   const a = await authed();
   if (!a) return { ok: false, message: "Entre na sua conta." };
-  await a.supabase.from("question_attempts").insert({
+  const { error } = await a.supabase.from("question_attempts").insert({
     user_id: a.user.id,
     discipline: String(input.discipline ?? "").slice(0, 60),
     kind: input.kind,
@@ -221,6 +228,7 @@ export async function saveAttempt(input: { discipline: string; kind: string; que
     answer: String(input.answer ?? "").slice(0, 4000),
     correct: Boolean(input.correct),
   });
+  if (error) return { ok: false, message: friendlyDbError(error.message, "Não consegui registrar a resposta.") };
   revalidatePath("/progresso");
   return { ok: true, message: input.correct ? "Acerto registrado!" : "Guardei no seu banco de erros." };
 }
@@ -247,7 +255,7 @@ export async function addFlashcards(cards: { frente: string; verso: string }[], 
   const { error } = await a.supabase
     .from("flashcards")
     .insert(rows.map((r) => ({ ...r, user_id: a.user.id, discipline: String(discipline ?? "").slice(0, 60), due_date: localDateString() })));
-  if (error) return { ok: false, message: "Não consegui salvar os cartões." };
+  if (error) return { ok: false, message: friendlyDbError(error.message, "Não consegui salvar os cartões.") };
   revalidatePath("/", "layout");
   return { ok: true, message: `${rows.length} cartões adicionados à sua revisão de hoje!` };
 }
@@ -291,7 +299,7 @@ export async function saveNote(input: { materialId: string | null; kind: "resumo
     title: String(input.title ?? "Resumo").slice(0, 160) || "Resumo",
     content: JSON.parse(content),
   });
-  if (error) return { ok: false, message: "Não consegui salvar." };
+  if (error) return { ok: false, message: friendlyDbError(error.message, "Não consegui salvar.") };
   revalidatePath("/provas/resumos");
   return { ok: true, message: "Salvo na sua lista de resumos!" };
 }
@@ -316,7 +324,7 @@ export async function saveCareerGoal(_prev: ActionState, form: FormData): Promis
   const { error } = await a.supabase
     .from("career_goals")
     .upsert({ user_id: a.user.id, horizon, goal: text(form, "goal", 300), progress, updated_at: new Date().toISOString() });
-  if (error) return { ok: false, message: "Não consegui salvar a meta." };
+  if (error) return { ok: false, message: friendlyDbError(error.message, "Não consegui salvar a meta.") };
   revalidatePath("/carreira");
   return { ok: true, message: "Meta salva! ✨" };
 }
@@ -326,7 +334,8 @@ export async function wellbeingCheckin(mood: number): Promise<ActionState> {
   if (![1, 2, 3, 4].includes(mood)) return { ok: false, message: "Inválido." };
   const a = await authed();
   if (!a) return { ok: false, message: "Entre na sua conta." };
-  await a.supabase.from("wellbeing_checkins").insert({ user_id: a.user.id, mood });
+  const { error } = await a.supabase.from("wellbeing_checkins").insert({ user_id: a.user.id, mood });
+  if (error) return { ok: false, message: friendlyDbError(error.message) };
   return { ok: true, message: "Obrigada por compartilhar. 💜" };
 }
 

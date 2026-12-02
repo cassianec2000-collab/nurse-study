@@ -1,0 +1,149 @@
+/**
+ * DIAGNÓSTICO: testa sozinho tudo o que o app precisa e diz o que fazer quando algo falta.
+ * Só lê (não grava nada no banco). Mostra apenas ✅/❌, nunca as chaves.
+ */
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ArrowLeft, CircleCheck, CircleX, Stethoscope, TriangleAlert } from "lucide-react";
+import { Card, PageHeader, cx } from "@/components/ui";
+import { createClient } from "@/lib/supabase/server";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { AI, isAiConfigured, aiProviderName } from "@/lib/ai/config";
+import { isTtsConfigured } from "@/lib/ai/tts";
+import { chatCompletion } from "@/lib/ai/client";
+import { scriptForTable } from "@/lib/db-errors";
+
+export const metadata: Metadata = { title: "Diagnóstico" };
+export const maxDuration = 60;
+
+type Check = { label: string; status: "ok" | "erro" | "aviso"; fix?: string };
+
+const TABLES = [
+  "profiles",
+  "study_sessions",
+  "exams",
+  "diary_entries",
+  "materials",
+  "ai_usage",
+  "tutor_mistakes",
+  "exam_tasks",
+  "question_attempts",
+  "flashcards",
+  "study_notes",
+  "career_goals",
+  "wellbeing_checkins",
+];
+
+async function runChecks(): Promise<Check[]> {
+  const checks: Check[] = [];
+  if (!isSupabaseConfigured()) {
+    return [{ label: "Conexão com o Supabase", status: "erro", fix: "Na Vercel, confira NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY e reimplante." }];
+  }
+  checks.push({ label: "Conexão com o Supabase configurada", status: "ok" });
+
+  const supabase = await createClient();
+  const { data: auth, error: authError } = await supabase.auth.getUser();
+  if (!auth.user) {
+    checks.push({ label: "Login", status: "erro", fix: authError?.message ? `Saia e entre de novo. (${authError.message})` : "Saia e entre de novo." });
+    return checks;
+  }
+  checks.push({ label: "Você está logada", status: "ok" });
+
+  // Tabelas (cada script cria algumas)
+  const missingScripts = new Set<string>();
+  for (const t of TABLES) {
+    const { error } = await supabase.from(t).select("*", { count: "exact", head: true });
+    if (error) missingScripts.add(scriptForTable(t));
+  }
+  // Funções
+  const tts = await supabase.rpc("use_tts", { p_day: "2026-01-01", p_chars: 0, p_limit: 1 });
+  if (tts.error && /could not find|does not exist|schema cache/i.test(tts.error.message)) missingScripts.add("0004");
+  const ai = await supabase.rpc("use_ai", { p_day: "2026-01-01", p_messages: 9, p_audio_seconds: 0, p_message_limit: 1, p_audio_limit: 1 });
+  if (ai.error && /could not find|does not exist|schema cache/i.test(ai.error.message)) missingScripts.add("0003");
+
+  for (const s of ["0001", "0002", "0003", "0004", "0005"]) {
+    checks.push(
+      missingScripts.has(s)
+        ? { label: `Script ${s} do banco`, status: "erro", fix: `Rode o script ${s} no Supabase: Editor SQL → Nova consulta → colar tudo → Executar.` }
+        : { label: `Script ${s} do banco`, status: "ok" },
+    );
+  }
+
+  // Perfil
+  const { data: profile } = await supabase.from("profiles").select("full_name, semester").eq("id", auth.user.id).maybeSingle();
+  checks.push(
+    profile
+      ? { label: "Seu perfil existe", status: "ok" }
+      : { label: "Seu perfil existe", status: "erro", fix: "Rode o script 0004 no Supabase (ele cria o perfil que faltou)." },
+  );
+
+  // Pasta de arquivos
+  const { error: bucketError } = await supabase.storage.from("materiais").list(auth.user.id, { limit: 1 });
+  checks.push(
+    bucketError
+      ? { label: "Pasta de arquivos (materiais)", status: "erro", fix: `Rode o script 0002 no Supabase. (${bucketError.message})` }
+      : { label: "Pasta de arquivos (materiais)", status: "ok" },
+  );
+
+  // IA
+  if (!isAiConfigured()) {
+    checks.push({ label: "IA (tutor, questões, resumos)", status: "erro", fix: "Na Vercel, adicione AI_API_KEY com a chave do Gemini (começa com AIza) e reimplante." });
+  } else {
+    try {
+      const raw = await chatCompletion('Responda apenas com o JSON {"ok": true}.', [{ role: "user", content: "teste" }], { maxTokens: 30 });
+      checks.push({ label: `IA respondendo (${aiProviderName()})`, status: raw ? "ok" : "aviso", fix: raw ? undefined : "A IA respondeu vazio. Tente de novo em 1 minuto." });
+    } catch (e) {
+      checks.push({
+        label: `IA (${aiProviderName()})`,
+        status: "erro",
+        fix: `${(e as Error).message} Confira se a chave em AI_API_KEY está completa, sem espaços${AI.provider === "gemini" ? ", e se foi criada no Google AI Studio" : ""}.`,
+      });
+    }
+  }
+
+  checks.push(
+    isTtsConfigured()
+      ? { label: "Voz natural do Google", status: "ok" }
+      : { label: "Voz natural do Google", status: "aviso", fix: "Opcional: sem TTS_API_KEY, o tutor usa a voz do celular." },
+  );
+  checks.push(
+    process.env.NEXT_PUBLIC_SITE_URL
+      ? { label: "Link do app configurado", status: "ok" }
+      : { label: "Link do app configurado", status: "aviso", fix: "Na Vercel, adicione NEXT_PUBLIC_SITE_URL com o link do app." },
+  );
+  return checks;
+}
+
+export default async function DiagnosticoPage() {
+  const checks = await runChecks();
+  const errors = checks.filter((c) => c.status === "erro").length;
+  return (
+    <div className="rise">
+      <Link href="/conta" className="mb-4 inline-flex items-center gap-1 text-sm font-semibold text-primary-text hover:underline">
+        <ArrowLeft size={16} aria-hidden /> Minha conta
+      </Link>
+      <PageHeader icon={Stethoscope} tone="teal" title="Diagnóstico" subtitle="Eu testo tudo o que o app precisa para funcionar." />
+      <Card className={cx("mb-4", errors ? "bg-pink/60" : "bg-teal/60")}>
+        <p className="font-display text-xl font-semibold">{errors ? `${errors} ${errors === 1 ? "item precisa" : "itens precisam"} de atenção` : "Tudo funcionando! 🎉"}</p>
+        <p className="text-sm text-muted">Resolva os itens com ❌ de cima para baixo e depois atualize esta página.</p>
+      </Card>
+      <ul className="space-y-2">
+        {checks.map((c) => (
+          <li key={c.label} className="flex gap-3 rounded-2xl border border-line bg-surface p-4">
+            {c.status === "ok" ? (
+              <CircleCheck size={22} className="shrink-0 text-teal-strong" aria-label="OK" />
+            ) : c.status === "erro" ? (
+              <CircleX size={22} className="shrink-0 text-pink-strong" aria-label="Problema" />
+            ) : (
+              <TriangleAlert size={22} className="shrink-0 text-amber-strong" aria-label="Aviso" />
+            )}
+            <span>
+              <span className="block font-semibold">{c.label}</span>
+              {c.fix && <span className="block text-sm text-muted">{c.fix}</span>}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
