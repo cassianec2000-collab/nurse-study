@@ -170,3 +170,13 @@ export async function refreshMaterials() {
   revalidatePath("/materiais", "layout");
   revalidatePath("/");
 }
+
+/* ---------- Tutor ---------- */
+export async function resolveMistake(id: string): Promise<ActionState> {
+  if (!isSupabaseConfigured()) return DEMO_MSG;
+  const a = await authed();
+  if (!a) return { ok: false, message: "Entre na sua conta." };
+  await a.supabase.from("tutor_mistakes").update({ resolved: true }).eq("id", id);
+  revalidatePath("/tutor");
+  return { ok: true, message: "Marcado como aprendido! 🎉" };
+}

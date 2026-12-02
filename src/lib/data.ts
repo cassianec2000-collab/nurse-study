@@ -228,3 +228,30 @@ export const getMaterial = cache(async (id: string): Promise<MaterialFull | null
     .maybeSingle();
   return (data as MaterialFull | null) ?? null;
 });
+
+/* ============================ TUTOR ============================ */
+
+export type Mistake = { id: string; topic: string };
+
+/** Materiais com texto (para escolher o que o tutor usa) e erros para retomar */
+export const getTutorData = cache(async () => {
+  const viewer = await getViewer();
+  if (viewer.demo) {
+    return {
+      materials: demoMaterials()
+        .filter((m) => m.text_chars > 0)
+        .map((m) => ({ id: m.id, title: m.title, discipline: m.discipline })),
+      mistakes: [
+        { id: "d1", topic: "Gentamicina: nefro e ototoxicidade" },
+        { id: "d2", topic: "Glasgow: resposta motora" },
+        { id: "d3", topic: "Gotejamento: fórmula de macrogotas" },
+      ] as Mistake[],
+    };
+  }
+  const supabase = await createClient();
+  const [materials, mistakes] = await Promise.all([
+    supabase.from("materials").select("id, title, discipline").gt("text_chars", 0).order("created_at", { ascending: false }).limit(100),
+    supabase.from("tutor_mistakes").select("id, topic").eq("resolved", false).order("created_at", { ascending: false }).limit(8),
+  ]);
+  return { materials: materials.data ?? [], mistakes: (mistakes.data ?? []) as Mistake[] };
+});

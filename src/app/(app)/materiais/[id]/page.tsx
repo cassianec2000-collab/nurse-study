@@ -5,7 +5,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ExternalLink, Layers, Mic, ScanText } from "lucide-react";
-import { Card, Pill, PreviewPill, btn } from "@/components/ui";
+import { Card, Pill, btn } from "@/components/ui";
 import { MaterialEditForm } from "@/components/material-edit";
 import { getMaterial } from "@/lib/data";
 import { DISCIPLINES } from "@/lib/sample-data";
@@ -67,10 +67,7 @@ export default async function MaterialPage({ params }: PageProps<"/materiais/[id
 
         <div className="space-y-5">
           <Card>
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <h2 className="font-semibold">Estudar com o tutor</h2>
-              <PreviewPill when="Etapa 4" />
-            </div>
+            <h2 className="mb-3 font-semibold">Estudar com o tutor</h2>
             <div className="grid gap-2">
               <Link href={`/tutor?material=${m.id}`} className={btn.primary}>
                 <Mic size={18} aria-hidden /> Estudar só este
