@@ -47,8 +47,9 @@ async function downscale(file: File, maxSide = 2400): Promise<HTMLCanvasElement 
 }
 
 async function readPdf(file: File, onProgress: (p: Progress) => void): Promise<Extracted> {
-  const pdfjs = await import("pdfjs-dist");
-  pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
+  // Versão "legacy" do pdf.js: funciona também em iPhones e Androids mais antigos
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/legacy/build/pdf.worker.min.mjs", import.meta.url).toString();
   const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
   const doc = await task.promise;
   const texts: string[] = [];
@@ -145,6 +146,6 @@ export async function extractText(file: File, onProgress: (p: Progress) => void 
     if (/password/i.test(msg)) throw new Error("Este PDF tem senha. Tire a senha e envie de novo.");
     if (/Invalid PDF|corrupt/i.test(msg)) throw new Error("Este PDF parece corrompido. Tente baixar de novo.");
     if (/fetch|network|Failed to load/i.test(msg)) throw new Error("Não consegui baixar o leitor de imagens. Confira sua internet.");
-    throw new Error(msg || "Não consegui ler este arquivo.");
+    throw new Error(msg ? `Não consegui ler este arquivo. (Detalhe técnico: ${msg.slice(0, 140)})` : "Não consegui ler este arquivo.");
   }
 }

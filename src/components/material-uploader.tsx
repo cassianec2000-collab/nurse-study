@@ -93,7 +93,14 @@ export function MaterialUploader({ demo, usedBytes, defaultDiscipline }: { demo:
 
       const path = `${auth.user.id}/${crypto.randomUUID()}-${safeStorageName(file.name)}`;
       const up = await supabase.storage.from("materiais").upload(path, file, { contentType: file.type || "application/octet-stream", upsert: false });
-      if (up.error) return fail("Não consegui enviar o arquivo. Confira sua internet e tente de novo.");
+      if (up.error) {
+        const m = up.error.message;
+        if (/bucket not found/i.test(m)) return fail("A pasta de arquivos não existe no Supabase. Rode o script 0002 no Editor SQL.");
+        if (/row-level security|policy|unauthorized/i.test(m)) return fail("O Supabase recusou o envio (permissão). Rode o script 0002 no Editor SQL.");
+        if (/mime|type.*not supported/i.test(m)) return fail("O Supabase não aceitou este tipo de arquivo. Tente salvar como PDF.");
+        if (/size|too large|exceeded/i.test(m)) return fail(`Arquivo grande demais (máximo ${MAX_FILE_MB} MB).`);
+        return fail(`Não consegui enviar o arquivo. (Detalhe técnico: ${m.slice(0, 140)})`);
+      }
 
       const ins = await supabase.from("materials").insert({
         user_id: auth.user.id,
@@ -109,7 +116,10 @@ export function MaterialUploader({ demo, usedBytes, defaultDiscipline }: { demo:
       });
       if (ins.error) {
         await supabase.storage.from("materiais").remove([path]); // desfaz o envio
-        return fail(/limite_de_espaco/.test(ins.error.message) ? `Seu espaço de ${MAX_USER_STORAGE_MB} MB acabou.` : "Não consegui salvar o material. Tente de novo.");
+        const m = ins.error.message;
+        if (/limite_de_espaco/.test(m)) return fail(`Seu espaço de ${MAX_USER_STORAGE_MB} MB acabou.`);
+        if (/relation .*materials.* does not exist|Could not find the table/i.test(m)) return fail("A tabela de materiais não existe no Supabase. Rode o script 0002 no Editor SQL.");
+        return fail(`Não consegui salvar o material. (Detalhe técnico: ${m.slice(0, 140)})`);
       }
       used.current += file.size;
       patch(id, {
@@ -120,8 +130,8 @@ export function MaterialUploader({ demo, usedBytes, defaultDiscipline }: { demo:
         preview,
         message: extracted.text ? `Pronto para estudar · ${chosen}` : `Salvo em ${chosen}, mas não encontrei texto. O tutor não vai conseguir usar este arquivo.`,
       });
-    } catch {
-      fail("Algo deu errado ao salvar. Tente de novo.");
+    } catch (e) {
+      fail(`Algo deu errado ao salvar. (Detalhe técnico: ${e instanceof Error ? e.message.slice(0, 140) : "desconhecido"})`);
     }
   }
 
