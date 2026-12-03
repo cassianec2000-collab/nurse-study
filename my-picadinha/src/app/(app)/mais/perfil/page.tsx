@@ -63,6 +63,11 @@ export default function Perfil() {
 
       <Card className="space-y-3">
         <h2 className="text-lg font-extrabold">Conta</h2>
+        {!store.demo && store.email && (
+          <p className="text-sm">
+            Conectada como <b className="break-all">{store.email}</b>
+          </p>
+        )}
         {store.pending > 0 && <Notice tone="sun">Há {store.pending} registro(s) esperando internet para serem enviados. Se sair agora, eles se perdem.</Notice>}
         {!store.demo && (
           <Button
