@@ -11,7 +11,7 @@ Tudo é gratuito para um grupo pequeno (Supabase, Vercel e a cota grátis do Gem
    - Se deixar ligado: em **Authentication → Emails**, nos modelos **Confirm signup** e **Reset password**,
      acrescente a linha `Seu código: {{ .Token }}`. No iPhone, o link do e-mail abre no Safari
      e não no app instalado; com o código, ela digita direto no app.
-4. (Opcional) **Google**: Authentication → Providers → Google (siga o guia do Supabase).
+4. **E-mail sem confirmação** (mais fácil para as amigas): Authentication → Sign In / Providers → Email → desligue **Confirm email** → Save.
 5. **Authentication → URL Configuration**: em *Site URL* e *Redirect URLs*, coloque o endereço do app na Vercel.
 6. Depois que todas criarem conta, você pode desligar novos cadastros (Authentication → "Allow new users to sign up").
 
