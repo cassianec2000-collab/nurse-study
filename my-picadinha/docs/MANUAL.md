@@ -11,7 +11,13 @@ Tudo é gratuito para um grupo pequeno (Supabase, Vercel e a cota grátis do Gem
    - Se deixar ligado: em **Authentication → Emails**, nos modelos **Confirm signup** e **Reset password**,
      acrescente a linha `Seu código: {{ .Token }}`. No iPhone, o link do e-mail abre no Safari
      e não no app instalado; com o código, ela digita direto no app.
-4. **E-mail sem confirmação** (mais fácil para as amigas): Authentication → Sign In / Providers → Email → desligue **Confirm email** → Save.
+4. **E-mails que chegam de verdade (grátis, pelo Gmail)**: o envio padrão do Supabase é muito limitado.
+   - Numa conta Gmail (de preferência uma só para o app), ligue a **Verificação em duas etapas** e crie uma
+     **Senha de app** em myaccount.google.com/apppasswords (16 letras).
+   - Supabase → **Authentication → Emails → SMTP Settings** → ligue *Enable custom SMTP*:
+     Sender email = o Gmail · Sender name = My Picadinha · Host = `smtp.gmail.com` · Port = `465` ·
+     Username = o Gmail · Password = a senha de app (sem espaços) → Save.
+   - Em **Authentication → Emails → Templates → Reset Password**, acrescente `Seu código: {{ .Token }}`.
 5. **Authentication → URL Configuration**: em *Site URL* e *Redirect URLs*, coloque o endereço do app na Vercel.
 6. Depois que todas criarem conta, você pode desligar novos cadastros (Authentication → "Allow new users to sign up").
 
