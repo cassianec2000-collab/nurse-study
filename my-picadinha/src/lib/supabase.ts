@@ -20,3 +20,15 @@ export function supa(): SupabaseClient | null {
   client ??= createClient(URL, KEY, { auth: { flowType: "pkce", persistSession: true, detectSessionInUrl: true, autoRefreshToken: true } });
   return client;
 }
+
+/** Pergunta ao Supabase se o login com Google está ligado (evita a tela de erro em inglês). */
+export async function googleEnabled(): Promise<boolean | null> {
+  try {
+    const r = await fetch(`${URL}/auth/v1/settings`, { headers: { apikey: KEY } });
+    if (!r.ok) return null;
+    const j = (await r.json()) as { external?: { google?: boolean } };
+    return !!j.external?.google;
+  } catch {
+    return null;
+  }
+}
