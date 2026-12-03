@@ -20,3 +20,4 @@ export function supa(): SupabaseClient | null {
   client ??= createClient(URL, KEY, { auth: { flowType: "pkce", persistSession: true, detectSessionInUrl: true, autoRefreshToken: true } });
   return client;
 }
+
